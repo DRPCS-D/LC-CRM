@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import AppLayout from '@/components/layout/AppLayout'
-import RequiereAdmin from '@/components/layout/RequiereAdmin'
 import RequiereNoCobrador from '@/components/layout/RequiereNoCobrador'
 import RequiereVeTodo from '@/components/layout/RequiereVeTodo'
 import { Cargando } from '@/components/ui/estado'
@@ -35,12 +34,10 @@ export default function App() {
         <Route index element={<Inicio />} />
         <Route element={<RequiereNoCobrador />}>
           <Route path="pedidos/*" element={<Pedidos />} />
+          <Route path="muro" element={<Muro />} />
         </Route>
         <Route path="clientes/*" element={<Clientes />} />
         <Route path="informes/*" element={<Informes />} />
-        <Route element={<RequiereAdmin />}>
-          <Route path="muro" element={<Muro />} />
-        </Route>
         <Route element={<RequiereVeTodo />}>
           <Route
             path="reportes"

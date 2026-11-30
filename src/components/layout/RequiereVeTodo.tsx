@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth'
 
 /**
  * Rutas para admin y supervisor (Reportes, Usuarios). Igual que
- * RequiereAdmin, es una comodidad de la UI: lo que protege los datos es la
+ * RequiereNoCobrador, es una comodidad de la UI: lo que protege los datos es la
  * RLS.
  */
 export default function RequiereVeTodo() {

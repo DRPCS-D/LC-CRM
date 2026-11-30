@@ -42,7 +42,7 @@ tenants ni roles por seccion.
 
 - `admin` — todo: edita y borra pedidos, informes y clientes, y gestiona
   personas.
-- `supervisor` — ve todo, no escribe nada.
+- `supervisor` — ve todo, no escribe nada (salvo me gusta y comentarios en el Muro).
 - `vendedor` — carga pedidos e informes y ve solo los suyos.
 - `cobrador` — solo informes de visita, y solo los suyos. Lee `clientes` (los
   necesita para elegir a quien visito) pero no ve ni carga pedidos, ni sube
@@ -98,6 +98,14 @@ frontend:
 - Fotos: bucket privado `pedidos` (URLs firmadas, `src/lib/fotos.ts`) y bucket
   publico `avatares` (solo escribe `/api`). Al reemplazar o borrar un pedido hay
   que borrar su objeto de Storage; la base no lo hace sola.
+
+### El Muro (`008_muro.sql`, `009_muro_equipo.sql`)
+
+Visitas con foto de todo el equipo, con me gusta y comentarios, para admin,
+supervisor y vendedor (el cobrador no entra, pero sus fotos salen). Un vendedor
+ve ahi lo ajeno **solo** ahi: se lee por las funciones `muro_publicaciones()`,
+`muro_likes()` y `muro_comentarios()`, sin ampliar la RLS de `informes` ni de
+`usuarios`. Cada uno borra su comentario; el admin, cualquiera.
 
 ### Los grants por columna no son un detalle
 

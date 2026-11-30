@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Cliente, Informe, InformeComentario, InformeLike, Pedido } from '@/lib/database.types'
+import type { Cliente, Informe, InformeComentario, InformeLike, Pedido, PublicacionMuro } from '@/lib/database.types'
 import { crearRecurso, traerTodo } from '@/lib/recurso'
 import { supabase } from '@/lib/supabase'
 
@@ -48,32 +48,22 @@ export const informes = crearRecurso<Informe>(
   'No se pudieron cargar los informes.',
 )
 
-/** Muro de informes (prueba, solo admin): para el resto la RLS no devuelve nada. */
-export const informeLikes = crearRecurso<InformeLike>(
-  () =>
-    traerTodo((desde, hasta) =>
-      supabase
-        .from('informe_likes')
-        .select(`*, ${USUARIO_EMBEBIDO}`)
-        .order('created_at')
-        .order('informe_id')
-        .range(desde, hasta)
-    ),
-  'No se pudieron cargar los me gusta.',
-)
+/**
+ * Muro de visitas (admin, supervisor y vendedor). Se lee por funciones y no por
+ * las tablas: un vendedor ve ahi las visitas de todo el equipo, pero en
+ * Informes sigue viendo solo las suyas (009_muro_equipo.sql).
+ */
+function recursoMuro<T>(funcion: 'muro_publicaciones' | 'muro_likes' | 'muro_comentarios', mensaje: string) {
+  return crearRecurso<T>(async () => {
+    const { data, error } = await supabase.rpc(funcion)
+    if (error) throw error
+    return (data ?? []) as unknown as T[]
+  }, mensaje)
+}
 
-export const informeComentarios = crearRecurso<InformeComentario>(
-  () =>
-    traerTodo((desde, hasta) =>
-      supabase
-        .from('informe_comentarios')
-        .select(`*, ${USUARIO_EMBEBIDO}`)
-        .order('created_at')
-        .order('id')
-        .range(desde, hasta)
-    ),
-  'No se pudieron cargar los comentarios.',
-)
+export const muroPublicaciones = recursoMuro<PublicacionMuro>('muro_publicaciones', 'No se pudo cargar el muro.')
+export const informeLikes = recursoMuro<InformeLike>('muro_likes', 'No se pudieron cargar los me gusta.')
+export const informeComentarios = recursoMuro<InformeComentario>('muro_comentarios', 'No se pudieron cargar los comentarios.')
 
 /**
  * Los pedidos de UN cliente, pedidos a la base solo cuando se abre su detalle: asi
@@ -109,6 +99,7 @@ export function usePedidosDeCliente(clienteId: string | null) {
 export const useClientes = clientes.useRecurso
 export const usePedidos = pedidos.useRecurso
 export const useInformes = informes.useRecurso
+export const useMuroPublicaciones = muroPublicaciones.useRecurso
 export const useInformeLikes = informeLikes.useRecurso
 export const useInformeComentarios = informeComentarios.useRecurso
 

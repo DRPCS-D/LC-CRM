@@ -30,7 +30,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 
 begin;
-select plan(76);
+select plan(86);
 
 create extension if not exists pgtap with schema extensions;
 
@@ -398,6 +398,38 @@ select lives_ok(
   'Un cobrador guarda informes con guardar_informe()'
 );
 select is(total_global_cliente('c1000000-0000-0000-0000-000000000001'), null::bigint, 'Un cobrador no ve el total historico del cliente');
+
+-- ═════════════════════════════════════════════════════════════
+-- MURO: admin, supervisor y vendedor; el cobrador no
+-- ═════════════════════════════════════════════════════════════
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+insert into informes (id, cliente_id, lat, lng, imagen_path, usuario_id) values
+  ('d0000000-0000-0000-0000-00000000000d', 'c1000000-0000-0000-0000-000000000001', -25.3, -57.6,
+   '33333333-3333-3333-3333-333333333333/informes/x.jpg', '33333333-3333-3333-3333-333333333333');
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select is(jsonb_array_length(muro_publicaciones()), 1, 'Un vendedor ve en el muro la visita de otro');
+select is((select count(*)::int from informes where id = 'd0000000-0000-0000-0000-00000000000d'), 0, 'Pero no en la tabla de informes');
+select lives_ok($$insert into informe_likes (informe_id) values ('d0000000-0000-0000-0000-00000000000d')$$, 'Un vendedor da me gusta');
+select lives_ok($$insert into informe_comentarios (id, informe_id, texto) values ('e0000000-0000-0000-0000-00000000000e', 'd0000000-0000-0000-0000-00000000000d', 'Bien')$$, 'Un vendedor comenta');
+
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', true);
+select lives_ok($$insert into informe_likes (informe_id) values ('d0000000-0000-0000-0000-00000000000d')$$, 'El supervisor da me gusta');
+delete from informe_comentarios where id = 'e0000000-0000-0000-0000-00000000000e';
+select is(jsonb_array_length(muro_comentarios()), 1, 'El supervisor no borra comentarios ajenos');
+
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', true);
+select is(jsonb_array_length(muro_publicaciones()), 0, 'Un cobrador no ve el muro');
+select throws_ok($$insert into informe_likes (informe_id) values ('d0000000-0000-0000-0000-00000000000d')$$, '42501', null, 'Un cobrador no da me gusta');
+
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', true);
+select is(jsonb_array_length(muro_publicaciones()), 0, 'Un desactivado no ve el muro');
+
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+delete from informe_comentarios where id = 'e0000000-0000-0000-0000-00000000000e';
+select is(jsonb_array_length(muro_comentarios()), 0, 'El admin borra cualquier comentario');
 
 reset role;
 select * from finish();

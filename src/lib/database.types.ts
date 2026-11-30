@@ -146,7 +146,13 @@ export interface Informe {
   usuario: UsuarioResumen | null
 }
 
-/** Muro de informes (prueba, solo admin): me gusta y comentarios. */
+/** Lo que devuelve `muro_publicaciones()`: solo los datos que se muestran de una visita con foto. */
+export type PublicacionMuro = Pick<
+  Informe,
+  'id' | 'created_at' | 'cliente_nombre' | 'ciudad' | 'comentario' | 'lat' | 'lng' | 'imagen_path' | 'usuario_id' | 'legacy_usuario' | 'usuario'
+>
+
+/** Muro: me gusta y comentarios. */
 export interface InformeLike {
   informe_id: string
   usuario_id: string

@@ -12,9 +12,9 @@ import {
   mensajeDeError,
   useInformeComentarios,
   useInformeLikes,
-  useInformes,
+  useMuroPublicaciones,
 } from '@/hooks/useDatos'
-import { autorDe, type Informe, type InformeComentario, type InformeLike } from '@/lib/database.types'
+import { autorDe, type InformeComentario, type InformeLike, type PublicacionMuro } from '@/lib/database.types'
 import { useUrlFoto } from '@/lib/fotos'
 import { formatFechaHora } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
@@ -24,18 +24,17 @@ import { cn } from '@/lib/utils'
 const LOTE = 10
 
 /**
- * Muro de informes con foto, tipo red social (PRUEBA, solo admin): me gusta y
- * comentarios. Reusa la tabla de informes en memoria; los me gusta y comentarios
- * se bajan enteros porque es una prueba de pocos datos.
+ * Muro de visitas con foto, tipo red social: me gusta y comentarios. Lo ven
+ * admin, supervisor y vendedor. Las publicaciones, me gusta y comentarios se
+ * bajan enteros (todavia son pocos) y se dibujan de a tandas.
  */
 export default function Muro() {
-  const { data, loading, error } = useInformes()
+  const { data: publicaciones, loading, error } = useMuroPublicaciones()
   const { data: likes } = useInformeLikes()
   const { data: comentarios } = useInformeComentarios()
   const [cantidad, setCantidad] = useState(LOTE)
   const [centinela, setCentinela] = useState<HTMLElement | null>(null)
 
-  const publicaciones = useMemo(() => data.filter((i) => i.imagen_path), [data])
   const likesPorInforme = useMemo(() => agrupar(likes), [likes])
   const comentariosPorInforme = useMemo(() => agrupar(comentarios), [comentarios])
   const hayMas = cantidad < publicaciones.length
@@ -50,9 +49,9 @@ export default function Muro() {
 
   return (
     <div className="mx-auto max-w-xl">
-      {loading && data.length === 0 ? (
+      {loading && publicaciones.length === 0 ? (
         <Cargando texto="Cargando visitas…" />
-      ) : error && data.length === 0 ? (
+      ) : error && publicaciones.length === 0 ? (
         <ErrorBox mensaje={error} />
       ) : publicaciones.length === 0 ? (
         <Vacio titulo="Todavía no hay informes con foto" descripcion="Cuando alguien cargue una visita con foto, aparece acá." />
@@ -80,7 +79,7 @@ function agrupar<T extends { informe_id: string }>(filas: T[]): Map<string, T[]>
   return m
 }
 
-function Publicacion({ informe, likes, comentarios }: { informe: Informe; likes: InformeLike[]; comentarios: InformeComentario[] }) {
+function Publicacion({ informe, likes, comentarios }: { informe: PublicacionMuro; likes: InformeLike[]; comentarios: InformeComentario[] }) {
   const { usuario } = useAuth()
   const url = useUrlFoto(informe.imagen_path)
   const [visor, setVisor] = useState(false)
@@ -168,8 +167,8 @@ function Publicacion({ informe, likes, comentarios }: { informe: Informe; likes:
 }
 
 /** Ventana de comentarios de una publicacion: hoja desde abajo en el celular, ventana centrada en escritorio. */
-function ComentariosSheet({ informe, comentarios, onCerrar }: { informe: Informe; comentarios: InformeComentario[]; onCerrar: () => void }) {
-  const { usuario } = useAuth()
+function ComentariosSheet({ informe, comentarios, onCerrar }: { informe: PublicacionMuro; comentarios: InformeComentario[]; onCerrar: () => void }) {
+  const { usuario, esAdmin } = useAuth()
   const [texto, setTexto] = useState('')
   const [enviando, setEnviando] = useState(false)
   const lista = useRef<HTMLDivElement>(null)
@@ -233,7 +232,7 @@ function ComentariosSheet({ informe, comentarios, onCerrar }: { informe: Informe
                   </p>
                   <p className="break-words text-foreground">{c.texto}</p>
                 </div>
-                {c.usuario_id === usuario?.id && (
+                {(c.usuario_id === usuario?.id || esAdmin) && (
                   <button type="button" onClick={() => borrar(c.id)} className="p-1 text-muted-foreground hover:text-destructive" title="Borrar comentario">
                     <Trash2 className="size-4" />
                   </button>
