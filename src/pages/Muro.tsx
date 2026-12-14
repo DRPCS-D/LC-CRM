@@ -23,6 +23,9 @@ import { cn } from '@/lib/utils'
 /** Publicaciones que se dibujan por tanda al bajar. */
 const LOTE = 10
 
+/** Ultimos comentarios que se muestran bajo cada publicacion; el resto, en la ventana. */
+const COMENTARIOS_A_LA_VISTA = 2
+
 /**
  * Muro de visitas con foto, tipo red social: me gusta y comentarios. Lo ven
  * admin, supervisor y vendedor. Las publicaciones, me gusta y comentarios se
@@ -56,7 +59,8 @@ export default function Muro() {
       ) : publicaciones.length === 0 ? (
         <Vacio titulo="Todavía no hay informes con foto" descripcion="Cuando alguien cargue una visita con foto, aparece acá." />
       ) : (
-        <div className="space-y-5">
+        /* Celular: a todo el ancho y pegado a la barra de arriba (se anula el margen del <main>). */
+        <div className="-mx-4 -mt-5 space-y-2 sm:mx-0 sm:mt-0 sm:space-y-5">
           {publicaciones.slice(0, cantidad).map((i) => (
             <Publicacion key={i.id} informe={i} likes={likesPorInforme.get(i.id) ?? []} comentarios={comentariosPorInforme.get(i.id) ?? []} />
           ))}
@@ -105,7 +109,7 @@ function Publicacion({ informe, likes, comentarios }: { informe: PublicacionMuro
   }
 
   return (
-    <article className="overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+    <article className="overflow-hidden border-b border-border bg-card sm:rounded-xl sm:border sm:shadow-xs">
       <header className="flex items-center gap-3 px-3 py-2.5">
         <Avatar nombre={autor} fotoPath={informe.usuario?.foto_path} className="size-9" />
         <div className="min-w-0 flex-1 leading-tight">
@@ -157,8 +161,16 @@ function Publicacion({ informe, likes, comentarios }: { informe: PublicacionMuro
           {informe.comentario && <span className="block">{informe.comentario}</span>}
         </p>
 
-        <button type="button" className="text-sm text-muted-foreground hover:text-foreground" onClick={() => setVerComentarios(true)}>
-          {comentarios.length === 0 ? 'Agregá un comentario…' : comentarios.length === 1 ? 'Ver el comentario' : `Ver los ${comentarios.length} comentarios`}
+        <button type="button" className="block w-full space-y-1.5 text-left text-sm" onClick={() => setVerComentarios(true)}>
+          {comentarios.length > COMENTARIOS_A_LA_VISTA && (
+            <span className="block text-muted-foreground">Ver los {comentarios.length} comentarios</span>
+          )}
+          {comentarios.slice(-COMENTARIOS_A_LA_VISTA).map((c) => (
+            <span key={c.id} className="line-clamp-2 break-words text-foreground">
+              <span className="font-semibold">{c.usuario?.username ?? '—'}</span> {c.texto}
+            </span>
+          ))}
+          <span className="block text-muted-foreground">Agregá un comentario…</span>
         </button>
       </div>
       {verComentarios && <ComentariosSheet informe={informe} comentarios={comentarios} onCerrar={() => setVerComentarios(false)} />}
