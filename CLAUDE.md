@@ -107,6 +107,36 @@ ve ahi lo ajeno **solo** ahi: se lee por las funciones `muro_publicaciones()`,
 `muro_likes()` y `muro_comentarios()`, sin ampliar la RLS de `informes` ni de
 `usuarios`. Cada uno borra su comentario; el admin, cualquiera.
 
+### Catálogo y notas de pedido (`010_catalogo_notas.sql`, `src/pages/Catalogo.tsx`)
+
+**MÓDULO DE PRUEBA, SOLO ADMIN** (ruta tras `RequiereAdmin`, helpers
+`private.usa_catalogo()` y `private.carga_notas()` = `es_admin()`). Para abrirlo
+al resto: cambiar esos dos helpers (el cuerpo "abierto" está comentado en la
+migración, que se puede volver a correr) y quitar `soloAdmin` del `NAV` y de
+`Inicio`. Lo de abajo describe las reglas para cuando se abra.
+
+Módulo aparte de `pedidos` (foto + OCR): las **notas de pedido** se arman desde un
+catálogo de productos (marca → modelo/color → talles y cantidades) y salen como
+PDF sobre el formulario original (`public/nota-pedido.pdf`, `src/lib/notaPdf.ts`,
+con coordenadas fijas: si cambia el formulario hay que revisarlas). Por ahora no
+suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
+
+- **Quién puede qué (abierto):** productos y fotos los carga solo el admin (los ve todo el
+  que no sea cobrador). Notas: admin y vendedor cargan (el vendedor ve y edita
+  solo las suyas), el supervisor solo mira, el admin aprueba, devuelve y pone
+  descuento. Borrador → enviado → aprobado; una aprobada no la toca nadie.
+- **Nadie escribe notas con insert/update directo:** todo pasa por
+  `guardar_nota_pedido()` y `enviar/devolver/aprobar_nota_pedido()` (`security
+  definer`). La función toma del navegador solo el cliente, la cabecera, el
+  producto y las cantidades; código, descripción y precio salen de la base (si la
+  nota ya tenía ese producto conserva su precio de entonces). Idempotente por clave.
+- El número de nota es correlativo (`contador_notas`, sin grants); borrar deja hueco.
+- Fotos de producto: bucket **público** `catalogo` (muchas fotos juntas), una por
+  marca+código+color, que comparten los materiales. Escribe solo el admin.
+- El carrito vive en localStorage con dueño (`usuarioId`): otra persona en el mismo
+  equipo no lo hereda (`Catalogo.tsx`). Los datos viven en `useDatos.ts`
+  (`productos`, `imagenesProducto`, `notasPedido`) y las escrituras en `src/lib/catalogoDatos.ts`.
+
 ### Los grants por columna no son un detalle
 
 **Antes de conceder hay que revocar.** En Supabase las tablas nuevas de

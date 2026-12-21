@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   ClipboardList,
   House,
   KeyRound,
@@ -31,6 +32,7 @@ import { cn } from '@/lib/utils'
 const NAV = [
   { to: '/', abajo: true, label: 'Inicio', end: true, veTodo: false, sinCobrador: false, icono: House },
   { to: '/pedidos', abajo: true, label: 'Pedidos', end: false, veTodo: false, sinCobrador: true, icono: ClipboardList },
+  { to: '/catalogo', abajo: false, label: 'Catálogo', end: false, veTodo: false, soloAdmin: true, sinCobrador: true, icono: BookOpen },
   { to: '/informes', abajo: true, label: 'Informes', end: false, veTodo: false, sinCobrador: false, icono: MapPinned },
   { to: '/clientes', abajo: false, label: 'Clientes', end: false, veTodo: false, sinCobrador: false, icono: Store },
   { to: '/reportes', abajo: false, label: 'Reportes', end: false, veTodo: true, sinCobrador: false, icono: BarChart3 },
@@ -50,12 +52,12 @@ const MENSAJE_PROBLEMA = {
 } as const
 
 export default function AppLayout() {
-  const { user, usuario, rol, veTodo, esCobrador, loading, problemaPerfil, signOut } = useAuth()
+  const { user, usuario, rol, veTodo, esAdmin, esCobrador, loading, problemaPerfil, signOut } = useAuth()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [modalPassword, setModalPassword] = useState(false)
 
-  const links = NAV.filter((item) => (!item.veTodo || veTodo) && !(esCobrador && item.sinCobrador))
+  const links = NAV.filter((item) => (!item.veTodo || veTodo) && !(item.soloAdmin && !esAdmin) && !(esCobrador && item.sinCobrador))
 
   useEffect(() => {
     if (!loading && !user) navigate('/login', { replace: true })

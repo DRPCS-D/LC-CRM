@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Cliente, Informe, InformeComentario, InformeLike, Pedido, PublicacionMuro } from '@/lib/database.types'
+import type { Cliente, Informe, InformeComentario, InformeLike, Pedido, Producto, PublicacionMuro, ResumenNota } from '@/lib/database.types'
 import { crearRecurso, traerTodo } from '@/lib/recurso'
 import { supabase } from '@/lib/supabase'
 
@@ -65,6 +65,51 @@ export const muroPublicaciones = recursoMuro<PublicacionMuro>('muro_publicacione
 export const informeLikes = recursoMuro<InformeLike>('muro_likes', 'No se pudieron cargar los me gusta.')
 export const informeComentarios = recursoMuro<InformeComentario>('muro_comentarios', 'No se pudieron cargar los comentarios.')
 
+/** Catalogo: lo ven todos menos el cobrador (la RLS devuelve vacio) y lo carga el admin. */
+export const productos = crearRecurso<Producto>(
+  () =>
+    traerTodo((desde, hasta) =>
+      supabase
+        .from('productos')
+        .select('*')
+        .order('marca')
+        .order('codigo')
+        .order('color')
+        .order('material')
+        .order('id')
+        .range(desde, hasta),
+    ),
+  'No se pudieron cargar los productos.',
+)
+
+export interface ImagenProducto {
+  marca: string
+  codigo: string
+  color: string
+  imagen_path: string
+}
+
+export const imagenesProducto = crearRecurso<ImagenProducto>(
+  () =>
+    traerTodo((desde, hasta) =>
+      supabase.from('producto_imagenes').select('*').order('marca').order('codigo').order('color').range(desde, hasta),
+    ),
+  'No se pudieron cargar las fotos del catalogo.',
+)
+
+/** Notas de pedido (resumen): el vendedor recibe solo las suyas, el supervisor y el admin todas. */
+export const notasPedido = crearRecurso<ResumenNota>(
+  () =>
+    traerTodo((desde, hasta) =>
+      supabase
+        .from('notas_pedido')
+        .select(`*, ${USUARIO_EMBEBIDO}`)
+        .order('numero', { ascending: false })
+        .range(desde, hasta),
+    ),
+  'No se pudieron cargar las notas de pedido.',
+)
+
 /**
  * Los pedidos de UN cliente, pedidos a la base solo cuando se abre su detalle: asi
  * entrar a Clientes no obliga a bajar todos los pedidos. La RLS decide cuales llegan
@@ -97,6 +142,9 @@ export function usePedidosDeCliente(clienteId: string | null) {
 }
 
 export const useClientes = clientes.useRecurso
+export const useProductos = productos.useRecurso
+export const useImagenesProducto = imagenesProducto.useRecurso
+export const useNotasPedido = notasPedido.useRecurso
 export const usePedidos = pedidos.useRecurso
 export const useInformes = informes.useRecurso
 export const useMuroPublicaciones = muroPublicaciones.useRecurso

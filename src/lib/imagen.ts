@@ -18,6 +18,8 @@ const CALIDAD_JPEG = 0.82
 const LADO_AVATAR = 300
 const LADO_FOTO_VISITA = 1600
 const CALIDAD_FOTO_VISITA = 0.82
+const LADO_FOTO_PRODUCTO = 900
+const CALIDAD_FOTO_PRODUCTO = 0.82
 
 export const ACEPTA_ARCHIVOS =
   'image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/pdf,.heic,.heif'
@@ -70,6 +72,9 @@ export async function comprimir(blob: Blob, autoRotar: boolean, lado = LADO_MAXI
   canvas.width = rotar ? h : w
   canvas.height = rotar ? w : h
   const ctx = canvas.getContext('2d')!
+  // Fondo blanco: un PNG con transparencia no puede quedar negro al pasar a JPEG.
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
   if (rotar) {
     ctx.translate(0, w)
     ctx.rotate(-Math.PI / 2)
@@ -139,6 +144,12 @@ export async function prepararArchivo(file: File): Promise<Pagina[]> {
 export async function prepararFoto(file: File): Promise<Blob> {
   if (file.size > TAMANO_MAXIMO) throw new Error('El archivo supera los 20 MB.')
   return comprimir(esHeic(file) ? await heicAJpeg(file) : file, false, LADO_FOTO_VISITA, CALIDAD_FOTO_VISITA)
+}
+
+/** Foto de un producto del catalogo: 900 px, sin girar. */
+export async function prepararFotoProducto(file: File): Promise<Blob> {
+  if (file.size > TAMANO_MAXIMO) throw new Error('El archivo supera los 20 MB.')
+  return comprimir(esHeic(file) ? await heicAJpeg(file) : file, false, LADO_FOTO_PRODUCTO, CALIDAD_FOTO_PRODUCTO)
 }
 
 /** Recorte cuadrado centrado de 300 px, para el avatar. */

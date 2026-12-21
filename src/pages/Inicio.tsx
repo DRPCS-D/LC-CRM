@@ -1,4 +1,4 @@
-import { BarChart3, FileText, Map, MapPin, Newspaper, User, Users } from 'lucide-react'
+import { BarChart3, BookOpen, FileText, Map, MapPin, Newspaper, User, Users } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
@@ -11,6 +11,8 @@ interface Modulo {
   icono: ComponentType<{ className?: string }>
   /** Solo admin y supervisor. */
   veTodo?: boolean
+  /** Solo admin (secciones de prueba). */
+  soloAdmin?: boolean
   /** Oculto para el cobrador. */
   sinCobrador?: boolean
 }
@@ -24,6 +26,7 @@ interface Modulo {
  */
 const MODULOS: Modulo[] = [
   { to: '/pedidos', titulo: 'Pedidos', icono: FileText, sinCobrador: true },
+  { to: '/catalogo', titulo: 'Catálogo (prueba)', icono: BookOpen, soloAdmin: true },
   { to: '/informes', titulo: 'Informes', icono: MapPin },
   { to: '/clientes', titulo: 'Clientes', icono: User },
   { to: '/clientes/mapa', titulo: 'Mapa de clientes', icono: Map },
@@ -57,9 +60,9 @@ function ResumenHoy({ conPedidos, equipo }: { conPedidos: boolean; equipo: boole
 }
 
 export default function Inicio() {
-  const { usuario, veTodo, esCobrador } = useAuth()
+  const { usuario, veTodo, esAdmin, esCobrador } = useAuth()
 
-  const modulos = MODULOS.filter((m) => (!m.veTodo || veTodo) && !(esCobrador && m.sinCobrador))
+  const modulos = MODULOS.filter((m) => (!m.veTodo || veTodo) && !(m.soloAdmin && !esAdmin) && !(esCobrador && m.sinCobrador))
   const primerNombre = usuario?.nombre?.split(' ')[0] ?? usuario?.username ?? ''
 
   return (

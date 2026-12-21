@@ -1,0 +1,185 @@
+/**
+ * Nota de pedido en armado. Vive fuera de las pantallas (y en localStorage)
+ * para que sobreviva al pasar de catalogo a carrito y a finalizar, y a un F5.
+ * Un carrito es de UNA marca: no se puede cambiar mientras tenga productos.
+ * Cada carrito tiene dueño (`usuarioId`): si en el mismo equipo entra otra
+ * persona, no hereda el de la anterior (lo vacia la pantalla del catalogo).
+ */
+import { useSyncExternalStore } from 'react'
+import { claveLocal } from './app'
+import type { DatosNota, ItemNota, Nota, Producto } from './database.types'
+import { hoyLocal } from './format'
+import { ordenarTalles } from './talles'
+
+/** Una variante (color + material) con las cantidades escritas por talle. */
+export interface Linea extends Omit<ItemNota, 'cantidades'> {
+  clave: string
+  talles: string[]
+  cantidades: Record<string, string>
+}
+
+export type Cabecera = Omit<DatosNota, 'items' | 'marca' | 'descuento'>
+
+export interface Carrito {
+  /** Si se esta editando una nota ya guardada. */
+  notaId: string | null
+  notaNumero: number | null
+  /** Persona a la que pertenece este carrito. */
+  usuarioId: string | null
+  /** Evita duplicar la nota si se reintenta un guardado que se corto. */
+  claveGuardado: string
+  marca: string
+  lineas: Linea[]
+  cab: Cabecera
+  descuento: string
+}
+
+export const carritoVacio = (marca = '', usuarioId: string | null = null): Carrito => ({
+  notaId: null,
+  notaNumero: null,
+  usuarioId,
+  claveGuardado: crypto.randomUUID(),
+  marca,
+  lineas: [],
+  cab: { cliente_id: null, ruc: '', direccion: '', ciudad: '', fecha: hoyLocal(), entrega: '', forma_pago: '', vendedor: '', obs: '' },
+  descuento: '',
+})
+
+export const paresDe = (l: Linea) => l.talles.reduce((s, t) => s + (Number(l.cantidades[t]) || 0), 0)
+
+/** '12,5' → 12.5, recortado a 0..100 y con 2 decimales. */
+export function leerDescuento(texto: string): number {
+  const n = Number(texto.replace(',', '.'))
+  return Number.isFinite(n) ? Math.round(Math.min(100, Math.max(0, n)) * 100) / 100 : 0
+}
+
+export function totales(c: Pick<Carrito, 'lineas' | 'descuento'>) {
+  const pares = c.lineas.reduce((s, l) => s + paresDe(l), 0)
+  const subtotal = c.lineas.reduce((s, l) => s + paresDe(l) * l.precio, 0)
+  const rebaja = Math.round((subtotal * leerDescuento(c.descuento)) / 100)
+  return { pares, subtotal, rebaja, total: subtotal - rebaja }
+}
+
+export const lineaDeProducto = (p: Producto): Linea => ({
+  clave: p.id,
+  producto_id: p.id,
+  codigo: p.codigo,
+  descripcion: p.descripcion,
+  color: p.color,
+  material: p.material,
+  precio: p.precio,
+  talles: p.talles,
+  cantidades: {},
+})
+
+const mismaTarjeta = (l: Pick<Linea, 'codigo' | 'color'>, codigo: string, color: string) =>
+  l.codigo.toLowerCase() === codigo.toLowerCase() && l.color.toLowerCase() === color.toLowerCase()
+
+/** Lineas del carrito de una tarjeta del catalogo (un codigo y color; uno o mas materiales). */
+export const lineasDeTarjeta = (c: Pick<Carrito, 'lineas'>, codigo: string, color: string) =>
+  c.lineas.filter((l) => mismaTarjeta(l, codigo, color))
+
+/** Reemplaza lo que el carrito tenia de esa tarjeta por `nuevas` (vacio = quitarla). */
+export function conTarjeta(c: Carrito, marca: string, codigo: string, color: string, nuevas: Linea[]): Carrito {
+  const quedan = c.lineas.filter((l) => !mismaTarjeta(l, codigo, color))
+  return { ...c, marca, lineas: [...quedan, ...nuevas] }
+}
+
+export const sinLinea = (c: Carrito, clave: string): Carrito => ({
+  ...c,
+  lineas: c.lineas.filter((l) => l.clave !== clave),
+})
+
+/** Lineas listas para guardar: solo talles con cantidad. */
+export const itemsDe = (lineas: Linea[]): ItemNota[] =>
+  lineas.map(({ clave: _c, talles, cantidades, ...l }) => ({
+    ...l,
+    cantidades: talles
+      .map((talle) => ({ talle, cantidad: Number(cantidades[talle]) || 0 }))
+      .filter((c) => c.cantidad > 0),
+  }))
+
+export function carritoDeNota(nota: Nota, productos: Producto[]): Carrito {
+  const lineas = nota.items.map((it, i): Linea => {
+    const actual = productos.find((p) => p.id === it.producto_id)
+    return {
+      ...it,
+      // El producto pudo haberse borrado: la linea conserva su foto de los datos.
+      clave: actual?.id ?? `guardada-${i}`,
+      talles: ordenarTalles([...(actual?.talles ?? []), ...it.cantidades.map((c) => c.talle)]),
+      cantidades: Object.fromEntries(it.cantidades.map((c) => [c.talle, String(c.cantidad)])),
+    }
+  })
+  return {
+    notaId: nota.id,
+    notaNumero: nota.numero,
+    usuarioId: null,
+    claveGuardado: crypto.randomUUID(),
+    marca: nota.marca,
+    lineas,
+    cab: {
+      cliente_id: nota.cliente_id,
+      ruc: nota.ruc,
+      direccion: nota.direccion,
+      ciudad: nota.ciudad,
+      fecha: nota.fecha,
+      entrega: nota.entrega,
+      forma_pago: nota.forma_pago,
+      vendedor: nota.vendedor,
+      obs: nota.obs,
+    },
+    descuento: nota.descuento ? String(nota.descuento).replace('.', ',') : '',
+  }
+}
+
+// ── Almacen ──────────────────────────────────────────────────
+
+const CLAVE = claveLocal('carrito')
+const oyentes = new Set<() => void>()
+
+function leer(): Carrito {
+  try {
+    const guardado = globalThis.localStorage?.getItem(CLAVE)
+    if (guardado) {
+      const c = JSON.parse(guardado) as Partial<Carrito>
+      const vacio = carritoVacio()
+      return { ...vacio, ...c, cab: { ...vacio.cab, ...c.cab } }
+    }
+  } catch {
+    // Un valor roto no puede dejar la app sin abrir.
+  }
+  return carritoVacio()
+}
+
+let actual = leer()
+
+function guardar(): void {
+  try {
+    globalThis.localStorage?.setItem(CLAVE, JSON.stringify(actual))
+  } catch {
+    // Sin localStorage el carrito sigue funcionando, solo que no sobrevive a un F5.
+  }
+}
+
+export function cambiarCarrito(cambio: (c: Carrito) => Carrito): void {
+  actual = cambio(actual)
+  guardar()
+  oyentes.forEach((o) => o())
+}
+
+/** Vacia el carrito conservando de quien es. */
+export const vaciarCarrito = () => cambiarCarrito((c) => carritoVacio('', c.usuarioId))
+
+/** Carga una nota guardada para editarla. */
+export const editarNotaEnCarrito = (nota: Nota, productos: Producto[]) =>
+  cambiarCarrito((c) => ({ ...carritoDeNota(nota, productos), usuarioId: c.usuarioId }))
+
+export function useCarrito(): Carrito {
+  return useSyncExternalStore(
+    (o) => {
+      oyentes.add(o)
+      return () => oyentes.delete(o)
+    },
+    () => actual,
+  )
+}

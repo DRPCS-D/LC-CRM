@@ -169,6 +169,88 @@ export interface InformeComentario {
   usuario: UsuarioResumen | null
 }
 
+// ─────────────────────────────────────────────────────────────
+// Catálogo y notas de pedido (010_catalogo_notas.sql)
+// ─────────────────────────────────────────────────────────────
+
+export interface DatosProducto {
+  codigo: string
+  descripcion: string
+  marca: string
+  color: string
+  material: string
+  talles: string[]
+  precio: number
+}
+
+/** Un producto es marca + código + color + material, con un precio. */
+export interface Producto extends DatosProducto {
+  id: string
+}
+
+export interface CantidadTalle {
+  talle: string
+  cantidad: number
+}
+
+export interface ItemNota {
+  producto_id: string | null
+  codigo: string
+  descripcion: string
+  color: string
+  material: string
+  precio: number
+  cantidades: CantidadTalle[]
+}
+
+/** Lo que manda la app al guardar una nota (el servidor resuelve precio y datos del cliente). */
+export interface DatosNota {
+  cliente_id: string | null
+  ruc: string
+  direccion: string
+  ciudad: string
+  /** aaaa-mm-dd */
+  fecha: string
+  entrega: string
+  forma_pago: string
+  vendedor: string
+  marca: string
+  obs: string
+  /** Porcentaje sobre el total, 0 a 100. Solo lo cambia el admin. */
+  descuento: number
+  items: ItemNota[]
+}
+
+export type EstadoNota = 'borrador' | 'enviado' | 'aprobado'
+
+export interface ResumenNota {
+  id: string
+  numero: number
+  estado: EstadoNota
+  fecha: string
+  usuario_id: string | null
+  cliente_id: string | null
+  cliente_nombre: string
+  marca: string
+  total_pares: number
+  subtotal: number
+  descuento: number
+  total: number
+  usuario: UsuarioResumen | null
+}
+
+export interface Nota extends ResumenNota {
+  cliente_codigo: string | null
+  ruc: string
+  direccion: string
+  ciudad: string
+  entrega: string
+  forma_pago: string
+  vendedor: string
+  obs: string
+  items: ItemNota[]
+}
+
 /** Quien cargo un pedido o informe, incluido el caso migrado sin cuenta. */
 export function autorDe(r: { usuario: UsuarioResumen | null; legacy_usuario: string | null }): string {
   return r.usuario?.username ?? r.legacy_usuario ?? '—'

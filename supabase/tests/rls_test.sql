@@ -30,7 +30,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 
 begin;
-select plan(86);
+select plan(99);
 
 create extension if not exists pgtap with schema extensions;
 
@@ -430,6 +430,66 @@ select is(jsonb_array_length(muro_publicaciones()), 0, 'Un desactivado no ve el 
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
 delete from informe_comentarios where id = 'e0000000-0000-0000-0000-00000000000e';
 select is(jsonb_array_length(muro_comentarios()), 0, 'El admin borra cualquier comentario');
+
+-- ═════════════════════════════════════════════════════════════
+-- CATALOGO Y NOTAS DE PEDIDO (010) — modulo de prueba, SOLO ADMIN
+-- Los helpers private.usa_catalogo() y private.carga_notas() son solo admin:
+-- los demas no ven ni cargan nada. El admin carga, aprueba (y fija el
+-- descuento), y una nota aprobada no la modifica nadie. Nadie escribe notas
+-- con un insert directo.
+-- ═════════════════════════════════════════════════════════════
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+insert into productos (id, codigo, descripcion, marca, color, material, talles, precio) values
+  ('f0000000-0000-0000-0000-000000000001', 'A1', 'Bota', 'X', 'Negro', 'Cuero', '{34,35}', 100000);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select is((select count(*)::int from productos), 0, 'Un vendedor no ve los productos (modulo de prueba)');
+select throws_ok(
+  $$insert into productos (codigo, descripcion, marca, talles, precio) values ('Z', 'z', 'X', '{1}', 1)$$,
+  '42501', null, 'Un vendedor no carga productos'
+);
+select throws_ok(
+  $$select guardar_nota_pedido('{"cliente_id":"c1000000-0000-0000-0000-000000000001","fecha":"2026-12-01","marca":"X","descuento":50,"items":[{"producto_id":"f0000000-0000-0000-0000-000000000001","cantidades":[{"talle":"34","cantidad":2}]}]}'::jsonb)$$,
+  '42501', null, 'Un vendedor no guarda notas'
+);
+
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', true);
+select throws_ok(
+  $$select guardar_nota_pedido('{"cliente_id":"c1000000-0000-0000-0000-000000000001","fecha":"2026-12-01","marca":"X","descuento":50,"items":[{"producto_id":"f0000000-0000-0000-0000-000000000001","cantidades":[{"talle":"34","cantidad":2}]}]}'::jsonb)$$,
+  '42501', null, 'El supervisor no guarda notas'
+);
+
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', true);
+select is((select count(*)::int from productos), 0, 'Un cobrador no ve los productos');
+
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select is((select count(*)::int from productos), 1, 'El admin ve los productos');
+select lives_ok(
+  $$select guardar_nota_pedido('{"cliente_id":"c1000000-0000-0000-0000-000000000001","fecha":"2026-12-01","marca":"X","descuento":50,"items":[{"producto_id":"f0000000-0000-0000-0000-000000000001","cantidades":[{"talle":"34","cantidad":2}]}]}'::jsonb)$$,
+  'El admin guarda una nota de pedido'
+);
+select throws_ok(
+  $$insert into notas_pedido (numero, cliente_nombre, fecha, marca) values (9, 'x', '2026-01-01', 'X')$$,
+  '42501', null, 'Nadie inserta notas con un insert directo'
+);
+
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', true);
+select is((select count(*)::int from notas_pedido), 0, 'Un vendedor no ve notas');
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', true);
+select is((select count(*)::int from notas_pedido), 0, 'El supervisor tampoco');
+
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', true);
+select lives_ok(
+  $$select aprobar_nota_pedido((select id from notas_pedido order by numero limit 1), 5)$$,
+  'El admin aprueba'
+);
+select throws_ok(
+  $$select guardar_nota_pedido('{"cliente_id":"c1000000-0000-0000-0000-000000000001","fecha":"2026-12-01","marca":"X","descuento":50,"items":[{"producto_id":"f0000000-0000-0000-0000-000000000001","cantidades":[{"talle":"34","cantidad":2}]}]}'::jsonb, (select id from notas_pedido order by numero limit 1))$$,
+  'P0001', 'El pedido está aprobado y no se puede modificar.', 'Una nota aprobada no se modifica (ni el admin)'
+);
+select is((select descuento from notas_pedido order by numero limit 1), 5.00::numeric, 'El descuento lo fijo el admin al aprobar');
 
 reset role;
 select * from finish();

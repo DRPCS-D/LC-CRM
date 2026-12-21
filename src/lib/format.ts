@@ -99,6 +99,9 @@ export function marcaDeTiempo(): string {
   return `${a}${m}${d}_${h}${min}`
 }
 
+/** N° de nota de pedido con ceros: 12 → '0000012'. */
+export const nroPedido = (n: number): string => String(n).padStart(7, '0')
+
 /** Normaliza texto para buscar sin tildes ni mayusculas. */
 export function normalizar(texto: string): string {
   return texto
