@@ -36,11 +36,8 @@ export default function Finalizar() {
     )
   }, [carrito.notaId])
 
-  // El vendedor de la nota arranca siendo quien la carga.
-  const nombreUsuario = usuario?.nombre ?? ''
-  useEffect(() => {
-    if (nombreUsuario && !cab.vendedor && !carrito.notaId) cambiarCarrito((c) => ({ ...c, cab: { ...c.cab, vendedor: nombreUsuario } }))
-  }, [nombreUsuario, cab.vendedor, carrito.notaId])
+  // El vendedor es quien carga el pedido; al editar uno ya guardado se conserva el suyo.
+  const vendedor = (carrito.notaId && cab.vendedor) || (usuario?.nombre ?? '')
 
   // Ya guardado: el carrito quedo vacio y solo falta mostrar el PDF.
   if (guardado) return <VerPdf notaId={guardado} onCerrar={() => navegar('/catalogo/notas')} />
@@ -63,7 +60,7 @@ export default function Finalizar() {
     setGuardando(true)
     try {
       const id = await guardarNota(
-        { ...cab, marca: carrito.marca, descuento: esAdmin ? leerDescuento(carrito.descuento) : 0, items: itemsDe(lineas) },
+        { ...cab, vendedor, marca: carrito.marca, descuento: esAdmin ? leerDescuento(carrito.descuento) : 0, items: itemsDe(lineas) },
         carrito.notaId ?? undefined,
         carrito.claveGuardado,
       )
@@ -111,7 +108,7 @@ export default function Finalizar() {
           <Field label="Fecha del pedido"><Input type="date" {...campo('fecha')} /></Field>
           <Field label="Entrega"><Input {...campo('entrega')} /></Field>
           <Field label="Forma de pago" className="sm:col-span-2"><Input {...campo('forma_pago')} /></Field>
-          <Field label="Vendedor" className="sm:col-span-2"><Input {...campo('vendedor')} /></Field>
+          <Field label="Vendedor" className="sm:col-span-2"><Input aria-label="vendedor" value={vendedor} readOnly className="bg-muted text-muted-foreground" /></Field>
           <Field label="Observaciones" className="sm:col-span-2 lg:col-span-4" hint="Entran unas 3 líneas en el formulario.">
             <Textarea maxLength={300} {...campo('obs')} />
           </Field>
