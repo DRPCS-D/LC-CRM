@@ -7,7 +7,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Field, Input, Textarea } from '@/components/ui/field'
 import { useAuth } from '@/hooks/useAuth'
 import { notasPedido, useClientes } from '@/hooks/useDatos'
-import { cambiarCarrito, itemsDe, leerDescuento, paresDe, totales, useCarrito, vaciarCarrito, type Cabecera } from '@/lib/carrito'
+import { cambiarCarrito, itemsDe, leerDescuento, paresDe, problemaDeLinea, totales, useCarrito, vaciarCarrito, type Cabecera } from '@/lib/carrito'
 import { nombreVariante } from '@/lib/catalogo'
 import { enviarNota, guardarNota, obtenerNota } from '@/lib/catalogoDatos'
 import { formatGs } from '@/lib/format'
@@ -45,7 +45,7 @@ export default function Finalizar() {
   // Ya guardado: el carrito quedo vacio y solo falta mostrar el PDF.
   if (guardado) return <VerPdf notaId={guardado} onCerrar={() => navegar('/catalogo/notas')} />
 
-  if (!lineas.length || lineas.some((l) => paresDe(l) === 0)) return <Navigate to="/catalogo/carrito" replace />
+  if (!lineas.length || lineas.some((l) => problemaDeLinea(l))) return <Navigate to="/catalogo/carrito" replace />
 
   const campo = (nombre: Exclude<keyof Cabecera, 'cliente_id'>) => ({
     'aria-label': nombre,

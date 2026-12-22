@@ -26,7 +26,7 @@ function fallo(e: ErrorDb | null, porDefecto: string): Error {
     return new Error('No tenés permiso para esta operación.')
   }
   if (e.code === '23505' && /productos_clave/i.test(e.message ?? '')) {
-    return new Error('Ya existe un producto con esa marca, código, color y material.')
+    return new Error('Ya existe un producto con esa marca, código, color, material y curva.')
   }
   if (/Failed to fetch|NetworkError/i.test(e.message ?? '')) return new Error('Sin conexión. Revisá internet e intentá de nuevo.')
   return new Error(porDefecto)
@@ -113,7 +113,7 @@ export async function copiarImagen(desde: ClaveFotoProducto, hacia: ClaveFotoPro
 export async function obtenerNota(id: string): Promise<Nota | null> {
   const { data, error } = await supabase
     .from('notas_pedido')
-    .select('*, items:notas_pedido_items(producto_id, codigo, descripcion, color, material, precio, cantidades, orden)')
+    .select('*, items:notas_pedido_items(producto_id, codigo, descripcion, color, material, curva, precio, cantidades, composicion, cajas, reservadas, orden)')
     .eq('id', id)
     .order('orden', { referencedTable: 'notas_pedido_items' })
     .maybeSingle()
@@ -131,6 +131,7 @@ export async function guardarNota(datos: DatosNota, id?: string, clave?: string)
     p_idempotency_key: clave ?? undefined,
   })
   if (error) throw fallo(error, 'No se pudo guardar el pedido.')
+  await productos.refetch() // un pedido enviado mueve stock
   return data as string
 }
 
@@ -138,19 +139,23 @@ export async function eliminarNota(id: string): Promise<void> {
   const { error, count } = await supabase.from('notas_pedido').delete({ count: 'exact' }).eq('id', id)
   if (error) throw fallo(error, 'No se pudo eliminar el pedido.')
   if (!count) throw new Error('No se pudo eliminar el pedido.')
+  await productos.refetch()
 }
 
 export async function enviarNota(id: string): Promise<void> {
   const { error } = await supabase.rpc('enviar_nota_pedido', { p_id: id })
   if (error) throw fallo(error, 'No se pudo enviar el pedido.')
+  await productos.refetch()
 }
 
 export async function devolverNota(id: string): Promise<void> {
   const { error } = await supabase.rpc('devolver_nota_pedido', { p_id: id })
   if (error) throw fallo(error, 'No se pudo devolver el pedido.')
+  await productos.refetch()
 }
 
 export async function aprobarNota(id: string, descuento: number): Promise<void> {
   const { error } = await supabase.rpc('aprobar_nota_pedido', { p_id: id, p_descuento: descuento })
   if (error) throw fallo(error, 'No se pudo aprobar el pedido.')
+  await productos.refetch()
 }

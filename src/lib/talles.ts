@@ -35,6 +35,20 @@ export function leerTalles(texto: string): string[] {
   return ordenarTalles(salida)
 }
 
+/** '34/1 35/2' (talle/cantidad). La cantidad va despues de la ULTIMA barra: '33/34/2'. */
+export const escribirCurva = (curva: { talle: string; cantidad: number }[]) =>
+  curva.map((c) => `${c.talle}/${c.cantidad}`).join(' ')
+
+export function leerCurva(texto: string): { talle: string; cantidad: number }[] | null {
+  const salida = new Map<string, number>()
+  for (const parte of texto.toUpperCase().split(/[,;\s]+/).filter(Boolean)) {
+    const m = /^(.+)\/(\d{1,4})$/.exec(parte)
+    if (!m) return null
+    if (Number(m[2]) > 0) salida.set(m[1], Number(m[2]))
+  }
+  return ordenarTalles(salida.keys()).map((talle) => ({ talle, cantidad: salida.get(talle)! }))
+}
+
 /** Texto corto para listas y para volver a editar: [34,35,36,38] → '34-36, 38'. */
 export function escribirTalles(talles: string[]): string {
   const grupos: string[] = []

@@ -130,6 +130,13 @@ suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
   definer`). La función toma del navegador solo el cliente, la cabecera, el
   producto y las cantidades; código, descripción y precio salen de la base (si la
   nota ya tenía ese producto conserva su precio de entonces). Idempotente por clave.
+- **Curvas y stock (`011_curvas_stock.sql`, se corre después de 010):** un
+  producto es curva cerrada (`composicion` + `cajas` en stock), libre con total
+  exacto por caja (`pares_caja`) o pares sueltos (las dos null); varias curvas
+  del mismo modelo/color/material se distinguen por `curva`. El stock se reserva
+  al enviar (o al aprobar un borrador) y se libera al devolver, eliminar o editar
+  (`items.reservadas`). El Excel: una fila por curva y los talles como columnas
+  después de "Precio" (números = cerrada, "x" = libre); reimportar reemplaza el stock.
 - El número de nota es correlativo (`contador_notas`, sin grants); borrar deja hueco.
 - Fotos de producto: bucket **público** `catalogo` (muchas fotos juntas), una por
   marca+código+color, que comparten los materiales. Escribe solo el admin.

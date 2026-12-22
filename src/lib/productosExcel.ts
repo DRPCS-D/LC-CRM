@@ -1,9 +1,9 @@
 /** Importacion de productos desde Excel y plantilla. `exceljs` se carga solo al usarlo. */
-import type { DatosProducto, Producto } from '@/lib/database.types'
+import type { CantidadTalle, DatosProducto, Producto } from '@/lib/database.types'
 import { normalizar, parseEntero } from './format'
-import { leerTalles, ordenarTalles } from './talles'
+import { ordenarTalles } from './talles'
 
-type Columna = 'codigo' | 'descripcion' | 'marca' | 'color' | 'material' | 'talles' | 'precio'
+type Columna = 'codigo' | 'descripcion' | 'marca' | 'color' | 'material' | 'curva' | 'paresCaja' | 'cajas' | 'precio'
 
 /** Nombres aceptados para cada columna (sin tildes, minusculas, sin espacios). */
 const ALIAS: Record<Columna, string[]> = {
@@ -12,19 +12,21 @@ const ALIAS: Record<Columna, string[]> = {
   marca: ['marca'],
   color: ['color'],
   material: ['material'],
-  talles: ['talles', 'talle', 'tamano', 'tamanos', 'numeracion'],
+  curva: ['curva'],
+  paresCaja: ['paresporcaja', 'parescaja', 'totalporcaja'],
+  cajas: ['cajas', 'stock', 'cajasdisponibles'],
   precio: ['precio', 'preciounitario', 'preciogs'],
 }
-const OBLIGATORIAS: Columna[] = ['codigo', 'descripcion', 'marca', 'talles', 'precio']
-const ENCABEZADOS = ['Codigo', 'Descripcion', 'Marca', 'Color', 'Material', 'Talles', 'Precio']
+const OBLIGATORIAS: Columna[] = ['codigo', 'descripcion', 'marca', 'precio']
+const ENCABEZADOS = ['Codigo', 'Descripcion', 'Marca', 'Color', 'Material', 'Curva', 'Pares por caja', 'Cajas', 'Precio']
 
 export interface Lectura {
   productos: DatosProducto[]
   errores: { fila: number; motivo: string }[]
 }
 
-export const claveProducto = (p: Pick<DatosProducto, 'marca' | 'codigo' | 'color' | 'material'>) =>
-  [p.marca, p.codigo, p.color, p.material].map((s) => s.trim().toLowerCase()).join('|')
+export const claveProducto = (p: Pick<DatosProducto, 'marca' | 'codigo' | 'color' | 'material' | 'curva'>) =>
+  [p.marca, p.codigo, p.color, p.material, p.curva].map((s) => s.trim().toLowerCase()).join('|')
 
 function textoDeCelda(v: unknown): string {
   if (v === null || v === undefined || v instanceof Date) return ''
@@ -38,59 +40,101 @@ function textoDeCelda(v: unknown): string {
 
 const clave = (s: string) => normalizar(s).replace(/[^a-z0-9]/g, '')
 
+/** Entero >= 0 de una celda; null si esta vacia o no es un numero entero. */
+function enteroDe(v: unknown): number | null {
+  const t = textoDeCelda(v)
+  return /^\d{1,6}$/.test(t) ? Number(t) : null
+}
+
 /**
- * Convierte las celdas de la hoja en productos. Filas con la misma marca,
- * codigo, color, material y precio se juntan (sirve para archivos con una
- * fila por talle).
+ * Convierte las celdas de la hoja en productos, una fila por producto y curva.
+ * Los talles son las columnas que siguen a "Precio": con numeros la fila es una
+ * curva cerrada; con 'x', talles disponibles para que la arme el cliente.
  */
 export function productosDeMatriz(matriz: unknown[][]): Lectura | { error: string } {
   const filas = Array.from(matriz, (f) => f ?? [])
   const iEnc = filas.findIndex((f) => f.some((c) => ALIAS.codigo.includes(clave(textoDeCelda(c)))))
   if (iEnc < 0) return { error: 'No se encontró la columna "Codigo". Usá la plantilla.' }
-  const enc = filas[iEnc].map((c) => clave(textoDeCelda(c)))
+  const encabezado = Array.from(filas[iEnc])
+  const enc = encabezado.map((c) => clave(textoDeCelda(c)))
   const col = (c: Columna) => enc.findIndex((e) => ALIAS[c].includes(e))
   const faltan = OBLIGATORIAS.filter((c) => col(c) < 0)
   if (faltan.length) return { error: `Faltan columnas: ${faltan.join(', ')}.` }
+
+  if (encabezado.slice(col('precio') + 1).some((c) => c instanceof Date)) {
+    return { error: 'Excel convirtió un talle en fecha. Poné los encabezados de talle como texto.' }
+  }
+  const conocidas = new Set(Object.values(ALIAS).flat())
+  const columnasTalle = encabezado
+    .map((c, i) => ({ talle: textoDeCelda(c).toUpperCase(), i }))
+    .filter(({ talle, i }) => i > col('precio') && talle && !conocidas.has(enc[i]))
+  if (!columnasTalle.length) return { error: 'Faltan las columnas de talles después de "Precio".' }
 
   const productos = new Map<string, DatosProducto>()
   const errores: Lectura['errores'] = []
   filas.slice(iEnc + 1).forEach((f, i) => {
     const fila = iEnc + 2 + i
-    const dato = (c: Columna) => (col(c) < 0 ? '' : textoDeCelda(f[col(c)]))
-    if ((Object.keys(ALIAS) as Columna[]).every((c) => !dato(c))) return
+    const celda = (c: Columna) => (col(c) < 0 ? null : f[col(c)])
+    const dato = (c: Columna) => textoDeCelda(celda(c))
+    const marcadas = columnasTalle
+      .map(({ talle, i }) => ({ talle, valor: textoDeCelda(f[i]) }))
+      .filter((t) => t.valor && t.valor !== '0')
+    if (!marcadas.length && (Object.keys(ALIAS) as Columna[]).every((c) => !dato(c))) return
 
-    const celdaPrecio = col('precio') < 0 ? null : f[col('precio')]
+    const celdaPrecio = celda('precio')
     const precio = typeof celdaPrecio === 'number' ? Math.round(celdaPrecio) : parseEntero(dato('precio'))
-    const p = {
-      codigo: dato('codigo'),
-      descripcion: dato('descripcion'),
-      marca: dato('marca'),
-      color: dato('color'),
-      material: dato('material'),
-      talles: leerTalles(dato('talles')),
-    }
-    const falta = !p.codigo
+    const libres = marcadas.filter((t) => t.valor.toLowerCase() === 'x').length
+    const composicion: CantidadTalle[] | null = libres
+      ? null
+      : marcadas.map((t) => ({ talle: t.talle, cantidad: Number(t.valor) }))
+    const total = composicion?.reduce((s, c) => s + c.cantidad, 0)
+    const paresCaja = enteroDe(celda('paresCaja'))
+    const cajas = enteroDe(celda('cajas'))
+
+    const falta = !dato('codigo')
       ? 'Falta el código.'
-      : !p.descripcion
+      : !dato('descripcion')
         ? 'Falta la descripción.'
-        : !p.marca
+        : !dato('marca')
           ? 'Falta la marca.'
-          : !p.talles.length
-            ? 'Faltan los talles (o Excel los convirtió en fecha).'
-            : precio === null || precio < 0
-              ? 'Falta el precio o no es válido.'
-              : null
+          : precio === null || precio < 0
+            ? 'Falta el precio o no es válido.'
+            : !marcadas.length
+              ? 'No tiene ningún talle marcado.'
+              : libres && libres !== marcadas.length
+                ? 'Mezcla "x" y cantidades en los talles.'
+                : composicion?.some((c) => !Number.isInteger(c.cantidad) || c.cantidad < 0)
+                  ? 'Las cantidades por talle tienen que ser números enteros o "x".'
+                  : dato('paresCaja') && !paresCaja
+                    ? '"Pares por caja" no es un número válido.'
+                    : composicion && cajas === null
+                      ? 'Falta la cantidad de cajas.'
+                      : composicion && paresCaja && paresCaja !== total
+                        ? `La curva suma ${total} pares y "Pares por caja" dice ${paresCaja}.`
+                        : !composicion && dato('cajas')
+                          ? 'La curva libre no lleva cajas en stock.'
+                          : null
     if (falta || precio === null) {
       errores.push({ fila, motivo: falta ?? 'Precio no válido.' })
       return
     }
 
+    const p: DatosProducto = {
+      codigo: dato('codigo'),
+      descripcion: dato('descripcion'),
+      marca: dato('marca'),
+      color: dato('color'),
+      material: dato('material'),
+      curva: dato('curva'),
+      talles: composicion ? composicion.map((c) => c.talle) : ordenarTalles(marcadas.map((t) => t.talle)),
+      precio,
+      composicion,
+      pares_caja: composicion ? total! : paresCaja,
+      cajas: composicion ? cajas : null,
+    }
     const k = claveProducto(p)
-    const anterior = productos.get(k)
-    if (!anterior) productos.set(k, { ...p, precio })
-    else if (anterior.precio !== precio) {
-      errores.push({ fila, motivo: 'Mismo código, color y material que otra fila pero con otro precio.' })
-    } else anterior.talles = ordenarTalles([...anterior.talles, ...p.talles])
+    if (productos.has(k)) errores.push({ fila, motivo: 'Repite otra fila: para otra curva, completá la columna "Curva".' })
+    else productos.set(k, p)
   })
   return { productos: [...productos.values()], errores }
 }
@@ -124,14 +168,19 @@ export async function descargarPlantilla(): Promise<void> {
   const { default: ExcelJS } = await import('exceljs')
   const libro = new ExcelJS.Workbook()
   const hoja = libro.addWorksheet('Productos')
-  hoja.columns = ENCABEZADOS.map((header, i) => ({ header, width: [14, 40, 18, 14, 14, 20, 12][i] }))
-  // Texto, para que Excel no convierta un talle o un codigo en fecha o numero.
+  const talles = ['34', '35', '36', '37', '38', '39', '40']
+  const anchos = [14, 34, 16, 12, 12, 10, 15, 8, 12]
+  hoja.columns = [...ENCABEZADOS, ...talles].map((header, i) => ({ header, width: anchos[i] ?? 6 }))
+  // Texto, para que Excel no convierta un codigo o un talle doble (33/34) en fecha o numero.
   hoja.getColumn(1).numFmt = '@'
-  hoja.getColumn(6).numFmt = '@'
+  hoja.getRow(1).numFmt = '@'
+  const datos = (color: string, curva: string, paresCaja: number | null, cajas: number | null) => [
+    '7101.201', 'SANDALIA DAMA', 'EJEMPLO', color, 'CUERO', curva, paresCaja, cajas, 95000,
+  ]
   hoja.addRows([
-    ['7101.201', 'SANDALIA DAMA', 'EJEMPLO', 'NEGRO', 'CUERO', '34-40', 95000],
-    ['7101.201', 'SANDALIA DAMA', 'EJEMPLO', 'NEGRO', 'SINTETICO', '34-40', 75000],
-    ['CM-550', 'REMERA CABALLERO', 'EJEMPLO', 'BLANCO', 'ALGODON', 'P, M, G, GG', 65000],
+    [...datos('NEGRO', 'A', 12, 5), 1, 2, 3, 3, 2, 1],
+    [...datos('NEGRO', 'B', 8, 3), null, 2, 2, 2, 2],
+    [...datos('BEIGE', '', 12, null), 'x', 'x', 'x', 'x', 'x', 'x', 'x'],
   ])
   const fila = hoja.getRow(1)
   fila.font = { bold: true, color: { argb: 'FFFFFFFF' } }

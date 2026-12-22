@@ -1,11 +1,11 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { carritoDeNota, carritoVacio, conTarjeta, itemsDe, lineaDeProducto, lineasDeTarjeta, totales } from './carrito'
+import { carritoDeNota, carritoVacio, conTarjeta, itemsDe, lineaDeProducto, lineasDeTarjeta, paresDe, problemaDeLinea, totales } from './carrito'
 import type { ItemNota, Nota } from './database.types'
 import { filasDePedido, generarNotaPdf, paginar } from './notaPdf'
 import { productosDeMatriz } from './productosExcel'
-import { escribirTalles, leerTalles } from './talles'
+import { escribirCurva, escribirTalles, leerCurva, leerTalles } from './talles'
 
 const item = (codigo: string, talles: number, precio = 1000): ItemNota => ({
   producto_id: null,
@@ -14,6 +14,9 @@ const item = (codigo: string, talles: number, precio = 1000): ItemNota => ({
   color: 'NEGRO',
   material: 'CUERO',
   precio,
+  curva: '',
+  composicion: null,
+  cajas: null,
   cantidades: Array.from({ length: talles }, (_, i) => ({ talle: String(20 + i), cantidad: 2 })),
 })
 
@@ -29,28 +32,65 @@ describe('talles', () => {
   })
 })
 
+describe('curvas', () => {
+  it('lee y escribe talle/cantidad', () => {
+    expect(leerCurva('35/2, 34/1')).toEqual([{ talle: '34', cantidad: 1 }, { talle: '35', cantidad: 2 }])
+    expect(leerCurva('33/34/2')).toEqual([{ talle: '33/34', cantidad: 2 }])
+    expect(leerCurva('34 35')).toBeNull()
+    expect(escribirCurva(leerCurva('34/1 35/2')!)).toBe('34/1 35/2')
+  })
+
+  const producto = { id: 'p', codigo: 'A', descripcion: 'B', marca: 'X', color: '', material: '', curva: '', precio: 1000, talles: ['34', '35'] }
+
+  it('cerrada: se eligen cajas y se guardan los pares multiplicados', () => {
+    const l = lineaDeProducto({ ...producto, composicion: leerCurva('34/1 35/2'), pares_caja: 3, cajas: 2 })
+    expect(paresDe(l)).toBe(0)
+    expect(paresDe({ ...l, cajas: '2' })).toBe(6)
+    expect(problemaDeLinea({ ...l, cajas: '3' })).toBe('solo quedan 2 cajas')
+    expect(itemsDe([{ ...l, cajas: '2' }])[0]).toMatchObject({ cajas: 2, composicion: leerCurva('34/1 35/2'), cantidades: leerCurva('34/2 35/4') })
+  })
+
+  it('libre con total: la caja tiene que sumar justo', () => {
+    const l = lineaDeProducto({ ...producto, composicion: null, pares_caja: 8, cajas: null })
+    expect(problemaDeLinea({ ...l, cantidades: { 34: '3' } })).toBe('la caja tiene 3 pares y tienen que ser 8')
+    const completa = { ...l, cantidades: { 34: '3', 35: '5' }, cajas: '2' }
+    expect(problemaDeLinea(completa)).toBeNull()
+    expect(paresDe(completa)).toBe(16)
+  })
+})
+
 describe('importacion de productos', () => {
-  it('junta filas por talle y separa por material', () => {
+  const enc = ['Código', 'Descripción', 'Marca', 'Color', 'Material', 'Curva', 'Pares por caja', 'Cajas', 'Precio', 34, 35, '33/34']
+
+  it('distingue curva cerrada, libre y varias curvas', () => {
     const r = productosDeMatriz([
-      ['Código', 'Descripción', 'Marca', 'Color', 'Material', 'Tamaño', 'Precio'],
-      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 34, '95.000'],
-      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 35, 95000],
-      ['A1', 'Bota', 'X', 'Negro', 'Sintético', '34-35', 75000],
-      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 36, 99000],
-      ['', 'sin codigo', 'X', '', '', '1', 1],
+      enc,
+      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 'A', 3, 5, '95.000', 1, 2],
+      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 'B', '', 2, 95000, 4],
+      ['A1', 'Bota', 'X', 'Rojo', 'Cuero', '', 9, '', 95000, 'x', 'X', 'x'],
+      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 'A', 3, 5, 95000, 1, 2],
+      ['A2', 'Bota', 'X', '', '', '', 12, 1, 95000, 1, 2],
+      ['A3', 'Bota', 'X', '', '', '', '', '', 95000, 'x', 2],
+      ['A4', 'Bota', 'X', '', '', '', '', '', 95000, 1],
     ])
     if ('error' in r) throw new Error(r.error)
-    expect(r.productos.map((p) => [p.material, p.talles, p.precio])).toEqual([
-      ['Cuero', ['34', '35'], 95000],
-      ['Sintético', ['34', '35'], 75000],
+    expect(r.productos.map((p) => [p.curva, p.talles.join(), p.pares_caja, p.cajas, p.composicion?.length ?? 0])).toEqual([
+      ['A', '34,35', 3, 5, 2],
+      ['B', '34', 4, 2, 1],
+      ['', '33/34,34,35', 9, null, 0],
     ])
-    expect(r.errores.map((e) => e.fila)).toEqual([5, 6])
+    expect(r.errores.map((e) => e.fila)).toEqual([5, 6, 7, 8])
+  })
+
+  it('pide las columnas de talles', () => {
+    expect(productosDeMatriz([['Codigo', 'Descripcion', 'Marca', 'Precio']])).toHaveProperty('error')
   })
 })
 
 describe('carrito por tarjeta', () => {
   const producto = (material: string, precio: number) => ({
     id: material, codigo: 'SD-1', descripcion: 'SANDALIA', marca: 'X', color: 'NEGRO', material, talles: ['35', '36'], precio,
+    curva: '', composicion: null, pares_caja: null, cajas: null,
   })
 
   it('reemplaza solo lo de esa tarjeta y quita con todo en cero', () => {

@@ -91,7 +91,10 @@ function TarjetaProducto({
         <ul className="tabular mt-auto space-y-0.5 text-xs">
           {tarjeta.variantes.map((v) => (
             <li key={v.id} className="flex justify-between gap-2">
-              <span className="text-muted-foreground">{v.material || 'Precio'}</span>
+              <span className="text-muted-foreground">
+                {[v.material, v.curva && `Curva ${v.curva}`].filter(Boolean).join(' · ') || 'Precio'}
+                {v.composicion && (v.cajas ? ` · ${v.cajas} ${v.cajas === 1 ? 'caja' : 'cajas'}` : ' · sin stock')}
+              </span>
               <span className="font-semibold">{formatMiles(v.precio)}</span>
             </li>
           ))}

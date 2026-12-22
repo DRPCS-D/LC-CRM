@@ -46,7 +46,17 @@ export function filasDePedido(items: Nota['items']): FilaPdf[] {
       filas.push({
         pares: primera ? item.cantidades.reduce((s, c) => s + c.cantidad, 0) : null,
         codigo: primera ? item.codigo : '',
-        descripcion: primera ? [item.descripcion, item.color, item.material].filter(Boolean).join(' - ') : '',
+        descripcion: primera
+          ? [
+              item.descripcion,
+              item.color,
+              item.material,
+              item.curva && `Curva ${item.curva}`,
+              item.cajas && `${item.cajas} ${item.cajas === 1 ? 'caja' : 'cajas'} x ${item.cantidades.reduce((s, c) => s + c.cantidad, 0) / item.cajas}`,
+            ]
+              .filter(Boolean)
+              .join(' - ')
+          : '',
         talles: item.cantidades.slice(i, i + TALLES_POR_FILA),
         precio: primera ? item.precio : null,
         total: primera ? item.precio * item.cantidades.reduce((s, c) => s + c.cantidad, 0) : null,

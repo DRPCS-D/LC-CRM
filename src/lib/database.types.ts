@@ -181,6 +181,14 @@ export interface DatosProducto {
   material: string
   talles: string[]
   precio: number
+  /** Nombre de la curva ('' si no tiene): distingue varias del mismo modelo, color y material. */
+  curva: string
+  /** Curva cerrada: cuantos pares de cada talle trae la caja. null = la arma el cliente. */
+  composicion: CantidadTalle[] | null
+  /** Total de pares por caja. En curva libre, null = pares sueltos. */
+  pares_caja: number | null
+  /** Cajas disponibles (solo curva cerrada). */
+  cajas: number | null
 }
 
 /** Un producto es marca + código + color + material, con un precio. */
@@ -200,7 +208,14 @@ export interface ItemNota {
   color: string
   material: string
   precio: number
+  /** Total de pares por talle (ya multiplicado por las cajas). */
   cantidades: CantidadTalle[]
+  curva: string
+  /** Lo que trae UNA caja; null en pares sueltos. */
+  composicion: CantidadTalle[] | null
+  cajas: number | null
+  /** Cajas que este pedido ya tiene descontadas del stock. Lo pone la base. */
+  reservadas?: number
 }
 
 /** Lo que manda la app al guardar una nota (el servidor resuelve precio y datos del cliente). */

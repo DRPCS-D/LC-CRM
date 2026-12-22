@@ -13,12 +13,15 @@ import type { Producto } from '@/lib/database.types'
 import { formatMiles, normalizar, parseEntero } from '@/lib/format'
 import { prepararFotoProducto } from '@/lib/imagen'
 import { descargarPlantilla, leerExcel, resumenImportacion, type Lectura } from '@/lib/productosExcel'
-import { escribirTalles, leerTalles } from '@/lib/talles'
+import { escribirCurva, escribirTalles, leerCurva, leerTalles } from '@/lib/talles'
 
 const MAX_VISIBLES = 200
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-const VACIO = { codigo: '', descripcion: '', marca: '', color: '', material: '', talles: '', precio: '' }
+const VACIO = {
+  codigo: '', descripcion: '', marca: '', color: '', material: '', curva: '', precio: '',
+  tipo: 'libre', talles: '', composicion: '', paresCaja: '', cajas: '',
+}
 
 function FormProducto({
   producto,
@@ -35,11 +38,27 @@ function FormProducto({
 }) {
   const [f, setF] = useState(
     producto
-      ? { ...producto, talles: escribirTalles(producto.talles), precio: formatMiles(producto.precio) }
+      ? {
+          codigo: producto.codigo,
+          descripcion: producto.descripcion,
+          marca: producto.marca,
+          color: producto.color,
+          material: producto.material,
+          curva: producto.curva,
+          precio: formatMiles(producto.precio),
+          tipo: producto.composicion ? 'cerrada' : 'libre',
+          talles: escribirTalles(producto.talles),
+          composicion: escribirCurva(producto.composicion ?? []),
+          paresCaja: String(producto.pares_caja ?? ''),
+          cajas: String(producto.cajas ?? ''),
+        }
       : VACIO,
   )
   const [guardando, setGuardando] = useState(false)
   const talles = leerTalles(f.talles)
+  const cerrada = f.tipo === 'cerrada'
+  const composicion = leerCurva(f.composicion)
+  const totalCurva = composicion?.reduce((s, c) => s + c.cantidad, 0) ?? 0
   // undefined: no se toco la foto · null: se quito · Blob: foto nueva
   const [fotoNueva, setFotoNueva] = useState<Blob | null | undefined>(undefined)
   const [previa, setPrevia] = useState<string | null>(null)
@@ -73,7 +92,9 @@ function FormProducto({
     e.preventDefault()
     const precio = parseEntero(f.precio)
     if (!f.codigo.trim() || !f.descripcion.trim() || !f.marca.trim()) return toast.error('Completá código, descripción y marca.')
-    if (!talles.length) return toast.error('Indicá al menos un talle.')
+    if (!cerrada && !talles.length) return toast.error('Indicá al menos un talle.')
+    if (cerrada && !composicion?.length) return toast.error('Escribí la composición como talle/cantidad: 34/1 35/2.')
+    if (cerrada && f.cajas === '') return toast.error('Indicá las cajas disponibles.')
     if (precio === null) return toast.error('Indicá el precio.')
     setGuardando(true)
     try {
@@ -84,8 +105,12 @@ function FormProducto({
           marca: f.marca.trim(),
           color: f.color.trim(),
           material: f.material.trim(),
-          talles,
+          curva: f.curva.trim(),
+          talles: cerrada ? composicion!.map((c) => c.talle) : talles,
           precio,
+          composicion: cerrada ? composicion : null,
+          pares_caja: cerrada ? totalCurva : parseEntero(f.paresCaja) || null,
+          cajas: cerrada ? parseEntero(f.cajas) : null,
         },
         producto?.id,
       )
@@ -110,10 +135,29 @@ function FormProducto({
         <Field label="Descripción" className="sm:col-span-2"><Input {...campo('descripcion')} /></Field>
         <Field label="Color"><Input {...campo('color')} /></Field>
         <Field label="Material"><Input {...campo('material')} /></Field>
-        <Field label="Talles" hint={talles.length ? talles.join(' · ') : 'Ej.: 34-40 o P, M, G, GG'}>
-          <Input {...campo('talles')} />
+        <Field label="Precio por par (Gs.)"><Input inputMode="numeric" {...campo('precio')} /></Field>
+        <Field label="Curva" hint="Nombre, solo si hay más de una."><Input {...campo('curva')} /></Field>
+        <Field label="Tipo de curva" className="sm:col-span-2">
+          <Select {...campo('tipo')}>
+            <option value="libre">Libre: la arma el cliente</option>
+            <option value="cerrada">Cerrada: caja armada, con stock</option>
+          </Select>
         </Field>
-        <Field label="Precio (Gs.)"><Input inputMode="numeric" {...campo('precio')} /></Field>
+        {cerrada ? (
+          <>
+            <Field label="Composición de la caja" hint={totalCurva ? `${totalCurva} pares por caja` : 'Ej.: 34/1 35/2 36/3'}>
+              <Input {...campo('composicion')} />
+            </Field>
+            <Field label="Cajas disponibles"><Input inputMode="numeric" {...campo('cajas')} /></Field>
+          </>
+        ) : (
+          <>
+            <Field label="Talles" hint={talles.length ? talles.join(' · ') : 'Ej.: 34-40 o P, M, G, GG'}>
+              <Input {...campo('talles')} />
+            </Field>
+            <Field label="Pares por caja" hint="Vacío: pares sueltos, sin límite."><Input inputMode="numeric" {...campo('paresCaja')} /></Field>
+          </>
+        )}
         <Field label="Foto" className="sm:col-span-2" hint="La comparten los materiales del mismo código y color.">
           <div className="flex items-center gap-3">
             {foto && <img src={foto} alt="Foto del producto" className="size-20 rounded-md border border-border bg-white object-contain" />}
@@ -156,7 +200,7 @@ export default function Productos() {
   const filtrados = productos.filter(
     (p) =>
       (!marca || p.marca === marca) &&
-      (!q || normalizar(`${p.codigo} ${p.descripcion} ${p.color} ${p.material}`).includes(q)),
+      (!q || normalizar(`${p.codigo} ${p.descripcion} ${p.color} ${p.material} ${p.curva}`).includes(q)),
   )
   const resumen = lectura && resumenImportacion(lectura.productos, productos)
 
@@ -217,7 +261,7 @@ export default function Productos() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                {['Foto', 'Código', 'Descripción','Marca', 'Color', 'Material', 'Talles'].map((t) => (
+                {['Foto', 'Código', 'Descripción','Marca', 'Color', 'Material', 'Curva', 'Talles', 'Cajas'].map((t) => (
                   <th key={t} className="px-3 py-2 font-medium">{t}</th>
                 ))}
                 <th className="px-3 py-2 text-right font-medium">Precio</th>
@@ -239,7 +283,12 @@ export default function Productos() {
                   <td className="px-3 py-2">{p.marca}</td>
                   <td className="px-3 py-2">{p.color}</td>
                   <td className="px-3 py-2">{p.material}</td>
-                  <td className="tabular px-3 py-2">{escribirTalles(p.talles)}</td>
+                  <td className="px-3 py-2">{p.curva}</td>
+                  <td className="tabular px-3 py-2">
+                    {p.composicion ? escribirCurva(p.composicion) : escribirTalles(p.talles)}
+                    {!p.composicion && p.pares_caja ? ` (caja de ${p.pares_caja})` : ''}
+                  </td>
+                  <td className="tabular px-3 py-2">{p.cajas ?? '—'}</td>
                   <td className="tabular px-3 py-2 text-right">{formatMiles(p.precio)}</td>
                   <td className="whitespace-nowrap px-2 text-right">
                     <Button variant="ghost" size="icon" aria-label={`Editar ${p.codigo}`} onClick={() => setEditando(p)}><Pencil /></Button>

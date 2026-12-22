@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
 import { useCatalogo } from '@/hooks/useCatalogo'
-import { cambiarCarrito, paresDe, sinLinea, totales, useCarrito } from '@/lib/carrito'
+import { cajasDe, cambiarCarrito, paresDe, problemaDeLinea, sinLinea, totales, usaCajas, useCarrito } from '@/lib/carrito'
 import { agruparTarjetas, claveFoto, nombreVariante, type Tarjeta } from '@/lib/catalogo'
 import { formatGs } from '@/lib/format'
 import AvisoEdicion from './AvisoEdicion'
@@ -40,8 +40,8 @@ export default function VerCarrito() {
   const tarjetas = agruparTarjetas(datos.productos, carrito.marca)
 
   function seguir() {
-    const vacia = carrito.lineas.find((l) => paresDe(l) === 0)
-    if (vacia) return toast.error(`${vacia.codigo} ${nombreVariante(vacia)} no tiene cantidades: editalo o quitalo.`)
+    const mal = carrito.lineas.find((l) => problemaDeLinea(l))
+    if (mal) return toast.error(`${mal.codigo} ${nombreVariante(mal)}: ${problemaDeLinea(mal)}. Editalo o quitalo.`)
     navegar('/catalogo/finalizar')
   }
 
@@ -74,6 +74,7 @@ export default function VerCarrito() {
                 <p className="text-xs text-muted-foreground">{nombreVariante(l)}</p>
                 <p className="tabular mt-1 text-xs">
                   {talles.length ? talles.map((t) => `${t}/${l.cantidades[t]}`).join('  ') : <em>Sin cantidades</em>}
+                  {usaCajas(l) && <strong> · {cajasDe(l)} {cajasDe(l) === 1 ? 'caja' : 'cajas'}</strong>}
                 </p>
               </div>
               <div className="tabular text-right text-sm">

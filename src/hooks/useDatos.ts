@@ -76,6 +76,7 @@ export const productos = crearRecurso<Producto>(
         .order('codigo')
         .order('color')
         .order('material')
+        .order('curva')
         .order('id')
         .range(desde, hasta),
     ),

@@ -24,5 +24,5 @@ export function agruparTarjetas(productos: Producto[], marca: string): Tarjeta[]
   return [...tarjetas.values()]
 }
 
-export const nombreVariante = (v: { color: string; material: string }) =>
-  [v.color, v.material].filter(Boolean).join(' · ') || 'Único'
+export const nombreVariante = (v: { color: string; material: string; curva?: string }) =>
+  [v.color, v.material, v.curva && `Curva ${v.curva}`].filter(Boolean).join(' · ') || 'Único'
