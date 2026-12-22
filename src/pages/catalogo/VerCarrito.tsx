@@ -6,8 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
 import { useCatalogo } from '@/hooks/useCatalogo'
-import { cajasDe, cambiarCarrito, paresDe, problemaDeLinea, sinLinea, totales, usaCajas, useCarrito } from '@/lib/carrito'
-import { agruparTarjetas, claveFoto, nombreVariante, type Tarjeta } from '@/lib/catalogo'
+import { cajasDe, cambiarCarrito, lineasDeTarjeta, mismaTarjeta, paresDe, problemaDeLinea, sinLinea, totales, usaCajas, useCarrito } from '@/lib/carrito'
+import { agruparTarjetas, claveModelo, fotoDe, nombreVariante, type Tarjeta } from '@/lib/catalogo'
 import { formatGs } from '@/lib/format'
 import AvisoEdicion from './AvisoEdicion'
 import PopupTalles from './PopupTalles'
@@ -58,10 +58,8 @@ export default function VerCarrito() {
           const talles = l.talles.filter((t) => Number(l.cantidades[t]) > 0)
           const nombre = `${l.codigo} ${nombreVariante(l)}`
           // Si el producto ya no existe en el catalogo no hay popup que abrir: solo se puede quitar.
-          const tarjeta = tarjetas.find(
-            (t) => t.codigo.toLowerCase() === l.codigo.toLowerCase() && t.color.toLowerCase() === l.color.toLowerCase(),
-          )
-          const foto = datos.fotos.get(claveFoto({ marca: carrito.marca, codigo: l.codigo, color: l.color }))
+          const tarjeta = tarjetas.find((t) => mismaTarjeta(t, l))
+          const foto = fotoDe(datos.fotos, { ...l, marca: carrito.marca })
           return (
             <div key={l.clave} data-linea={nombre} className="flex flex-wrap items-center gap-3 p-4">
               <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">
@@ -107,12 +105,10 @@ export default function VerCarrito() {
 
       {abierta && (
         <PopupTalles
-          key={claveFoto(abierta)}
+          key={claveModelo(abierta)}
           tarjeta={abierta}
-          foto={datos.fotos.get(claveFoto(abierta))}
-          existentes={carrito.lineas.filter(
-            (l) => l.codigo.toLowerCase() === abierta.codigo.toLowerCase() && l.color.toLowerCase() === abierta.color.toLowerCase(),
-          )}
+          foto={fotoDe(datos.fotos, abierta)}
+          existentes={lineasDeTarjeta(carrito, abierta)}
           onCerrar={() => setAbierta(null)}
         />
       )}

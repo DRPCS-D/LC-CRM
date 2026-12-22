@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/field'
 import { Modal } from '@/components/ui/modal'
-import { claveFoto, claveModelo } from '@/lib/catalogo'
+import { claveModelo, fotoDe } from '@/lib/catalogo'
 import { copiarImagen, guardarCurvas, guardarImagen, type FilaCurva } from '@/lib/catalogoDatos'
 import type { Producto } from '@/lib/database.types'
 import { formatMiles, parseEntero } from '@/lib/format'
@@ -83,10 +83,13 @@ export default function FormProducto({
   // undefined: no se toco la foto · null: se quito · Blob: foto nueva
   const [fotoNueva, setFotoNueva] = useState<Blob | null | undefined>(undefined)
   const [previa, setPrevia] = useState<string | null>(null)
-  const fotoActual = fotos.get(claveFoto(f))
-  const fotoAnterior = base ? fotos.get(claveFoto(base)) : undefined
-  // Si al editar se cambia codigo, color o marca, la foto acompaña al producto.
-  const foto = fotoNueva !== undefined ? previa : (fotoActual ?? fotoAnterior ?? null)
+  const fotoActual = fotos.get(claveModelo(f))
+  const fotoAnterior = base ? fotos.get(claveModelo(base)) : undefined
+  // Si al editar se cambia codigo, color, material o marca, la foto acompaña al producto.
+  const propia = fotoNueva !== undefined ? previa : (fotoActual ?? fotoAnterior ?? null)
+  // Sin foto propia, el catalogo muestra la de otro material del mismo color.
+  const prestada = !propia && f.codigo ? fotoDe(fotos, f) : undefined
+  const foto = propia ?? prestada
   const varias = curvas.length > 1
   const marcas = [...new Set(todos.map((p) => p.marca))]
 
@@ -244,7 +247,7 @@ export default function FormProducto({
           </Button>
         </div>
 
-        <Field label="Foto" className="sm:col-span-2 lg:col-span-4" hint="La comparten los materiales del mismo código y color.">
+        <Field label="Foto" className="sm:col-span-2 lg:col-span-4" hint={prestada ? 'Es la foto de otro material: se muestra hasta que subas la de este.' : 'Cada material puede tener la suya.'}>
           <div className="flex flex-wrap items-center gap-3">
             {foto && <img src={foto} alt="Foto del producto" className="size-20 rounded-md border border-border bg-white object-contain" />}
             <input
@@ -254,7 +257,7 @@ export default function FormProducto({
               className="max-w-full text-xs"
               onChange={(e) => elegirFoto(e.target.files?.[0])}
             />
-            {foto && (
+            {propia && (
               <Button type="button" variant="ghost" size="sm" onClick={() => setFotoNueva(null)}>Quitar foto</Button>
             )}
           </div>

@@ -117,16 +117,18 @@ export function lineaDeProducto(p: Producto): Linea {
   }
 }
 
-const mismaTarjeta = (l: Pick<Linea, 'codigo' | 'color'>, codigo: string, color: string) =>
-  l.codigo.toLowerCase() === codigo.toLowerCase() && l.color.toLowerCase() === color.toLowerCase()
+type EnTarjeta = Pick<Linea, 'codigo' | 'color' | 'material'>
 
-/** Lineas del carrito de una tarjeta del catalogo (un codigo y color; uno o mas materiales). */
-export const lineasDeTarjeta = (c: Pick<Carrito, 'lineas'>, codigo: string, color: string) =>
-  c.lineas.filter((l) => mismaTarjeta(l, codigo, color))
+export const mismaTarjeta = (a: EnTarjeta, b: EnTarjeta) =>
+  (['codigo', 'color', 'material'] as const).every((c) => a[c].trim().toLowerCase() === b[c].trim().toLowerCase())
+
+/** Lineas del carrito de una tarjeta del catalogo (un codigo, color y material; una por curva). */
+export const lineasDeTarjeta = (c: Pick<Carrito, 'lineas'>, tarjeta: EnTarjeta) =>
+  c.lineas.filter((l) => mismaTarjeta(l, tarjeta))
 
 /** Reemplaza lo que el carrito tenia de esa tarjeta por `nuevas` (vacio = quitarla). */
-export function conTarjeta(c: Carrito, marca: string, codigo: string, color: string, nuevas: Linea[]): Carrito {
-  const quedan = c.lineas.filter((l) => !mismaTarjeta(l, codigo, color))
+export function conTarjeta(c: Carrito, marca: string, tarjeta: EnTarjeta, nuevas: Linea[]): Carrito {
+  const quedan = c.lineas.filter((l) => !mismaTarjeta(l, tarjeta))
   return { ...c, marca, lineas: [...quedan, ...nuevas] }
 }
 

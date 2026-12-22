@@ -137,13 +137,14 @@ suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
   al enviar (o al aprobar un borrador) y se libera al devolver, eliminar o editar
   (`items.reservadas`). El Excel: una fila por curva y los talles como columnas
   después de "Precio" (números = cerrada, "x" = libre); reimportar reemplaza el stock.
-- **Un producto en pantalla = varias filas** (una por curva, `012_guardar_curvas.sql`):
+- **Un producto en pantalla (marca, código, color y material) = varias filas** (una por curva, `012_guardar_curvas.sql`):
   `agruparModelos()` las junta y `FormProducto` las guarda con `guardar_curvas()`
   (todo o nada). El precio es el mismo para todas las curvas (lo aplican la
   pantalla y la importación; la base no lo exige).
 - El número de nota es correlativo (`contador_notas`, sin grants); borrar deja hueco.
 - Fotos de producto: bucket **público** `catalogo` (muchas fotos juntas), una por
-  marca+código+color, que comparten los materiales. Escribe solo el admin.
+  marca+código+color+material (`013_fotos_por_material.sql`); un material sin foto
+  muestra la de otro del mismo color (`fotoDe()`). Escribe solo el admin.
 - El carrito vive en localStorage con dueño (`usuarioId`): otra persona en el mismo
   equipo no lo hereda (`Catalogo.tsx`). Los datos viven en `useDatos.ts`
   (`productos`, `imagenesProducto`, `notasPedido`) y las escrituras en `src/lib/catalogoDatos.ts`.

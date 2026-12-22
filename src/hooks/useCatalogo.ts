@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
-import { claveFoto } from '@/lib/catalogo'
+import { claveModelo } from '@/lib/catalogo'
 import { urlFotoProducto } from '@/lib/catalogoDatos'
 import { useImagenesProducto, useProductos } from './useDatos'
 
-/** Productos y sus fotos (URL publica por 'marca|codigo|color'), cacheados en memoria. */
+/** Productos y sus fotos (URL publica por 'marca|codigo|color|material'), cacheados en memoria. */
 export function useCatalogo() {
   const prods = useProductos()
   const imgs = useImagenesProducto()
   const fotos = useMemo(
-    () => new Map(imgs.data.map((i) => [claveFoto(i), urlFotoProducto(i.imagen_path)])),
+    () => new Map(imgs.data.map((i) => [claveModelo(i), urlFotoProducto(i.imagen_path)])),
     [imgs.data],
   )
   return {

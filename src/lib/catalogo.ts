@@ -1,36 +1,41 @@
-/** Una tarjeta del catalogo por codigo y color; los materiales (con su precio) son variantes. */
+/**
+ * Un producto en pantalla (tarjeta del catalogo, fila de la lista) es marca,
+ * codigo, color y material; sus curvas son filas de `productos` que lo comparten.
+ */
 import type { Producto } from './database.types'
 
-export const claveFoto = (p: { marca: string; codigo: string; color: string }) =>
-  [p.marca, p.codigo, p.color].map((s) => s.trim().toLowerCase()).join('|')
+type Modelo = Pick<Producto, 'marca' | 'codigo' | 'color' | 'material'>
+
+/** Tambien es la clave de su foto. */
+export const claveModelo = (p: Modelo) => [p.marca, p.codigo, p.color, p.material].map((s) => s.trim().toLowerCase()).join('|')
+
+/** La foto propia; si no tiene, la de otro material del mismo color. */
+export function fotoDe(fotos: Map<string, string>, p: Modelo): string | undefined {
+  const propia = fotos.get(claveModelo(p))
+  if (propia) return propia
+  const color = claveModelo({ ...p, material: '' })
+  return fotos.get(color) ?? [...fotos].find(([clave]) => clave.startsWith(color))?.[1]
+}
 
 export interface Tarjeta {
   marca: string
   codigo: string
   color: string
+  material: string
   descripcion: string
+  /** Sus curvas. */
   variantes: Producto[]
 }
 
 export function agruparTarjetas(productos: Producto[], marca: string): Tarjeta[] {
-  const tarjetas = new Map<string, Tarjeta>()
-  for (const p of productos) {
-    if (p.marca !== marca) continue
-    const k = claveFoto(p)
-    const t = tarjetas.get(k)
-    if (t) t.variantes.push(p)
-    else tarjetas.set(k, { marca, codigo: p.codigo, color: p.color, descripcion: p.descripcion, variantes: [p] })
-  }
-  return [...tarjetas.values()]
+  return agruparModelos(productos.filter((p) => p.marca === marca)).map((variantes) => {
+    const { codigo, color, material, descripcion } = variantes[0]
+    return { marca, codigo, color, material, descripcion, variantes }
+  })
 }
 
 export const nombreVariante = (v: { color: string; material: string; curva?: string }) =>
   [v.color, v.material, v.curva && `Curva ${v.curva}`].filter(Boolean).join(' · ') || 'Único'
-
-type Modelo = Pick<Producto, 'marca' | 'codigo' | 'color' | 'material'>
-
-/** Lo que identifica a un producto en pantalla; sus curvas lo comparten. */
-export const claveModelo = (p: Modelo) => [p.marca, p.codigo, p.color, p.material].map((s) => s.trim().toLowerCase()).join('|')
 
 /** Las filas de `productos` de cada producto (una por curva), en el orden recibido. */
 export function agruparModelos(productos: Producto[]): Producto[][] {

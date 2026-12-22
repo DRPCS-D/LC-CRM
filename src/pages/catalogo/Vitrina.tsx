@@ -7,7 +7,7 @@ import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
 import { Input } from '@/components/ui/field'
 import { useCatalogo } from '@/hooks/useCatalogo'
 import { cambiarCarrito, lineasDeTarjeta, paresDe, useCarrito, vaciarCarrito, type Carrito } from '@/lib/carrito'
-import { agruparTarjetas, claveFoto, type Tarjeta } from '@/lib/catalogo'
+import { agruparTarjetas, claveModelo, fotoDe, type Tarjeta } from '@/lib/catalogo'
 import { formatMiles, normalizar } from '@/lib/format'
 import AvisoEdicion from './AvisoEdicion'
 import PopupTalles from './PopupTalles'
@@ -65,14 +65,14 @@ function TarjetaProducto({
   carrito: Carrito
   onAbrir: () => void
 }) {
-  const enCarrito = lineasDeTarjeta(carrito, tarjeta.codigo, tarjeta.color)
+  const enCarrito = lineasDeTarjeta(carrito, tarjeta)
   const pares = enCarrito.reduce((s, l) => s + paresDe(l), 0)
 
   return (
     <Card className="flex flex-col overflow-hidden">
       <div className="relative flex aspect-square items-center justify-center bg-white">
         {foto ? (
-          <img src={foto} alt={`${tarjeta.descripcion} ${tarjeta.color}`} className="size-full object-contain" />
+          <img src={foto} alt={`${tarjeta.descripcion} ${tarjeta.color} ${tarjeta.material}`} className="size-full object-contain" />
         ) : (
           <ImageOff className="size-8 text-neutral-300" aria-label="Sin foto" />
         )}
@@ -86,13 +86,13 @@ function TarjetaProducto({
         <div>
           <p className="tabular text-xs text-muted-foreground">{tarjeta.codigo}</p>
           <p className="text-sm font-medium leading-snug">{tarjeta.descripcion}</p>
-          <p className="text-xs font-medium text-primary">{tarjeta.color || 'Color único'}</p>
+          <p className="text-xs font-medium text-primary">{[tarjeta.color || 'Color único', tarjeta.material].filter(Boolean).join(' · ')}</p>
         </div>
         <ul className="tabular mt-auto space-y-0.5 text-xs">
           {tarjeta.variantes.map((v) => (
             <li key={v.id} className="flex justify-between gap-2">
               <span className="text-muted-foreground">
-                {[v.material, v.curva && `Curva ${v.curva}`].filter(Boolean).join(' · ') || 'Precio'}
+                {v.curva ? `Curva ${v.curva}` : 'Precio por par'}
                 {v.composicion && (v.cajas ? ` · ${v.cajas} ${v.cajas === 1 ? 'caja' : 'cajas'}` : ' · sin stock')}
               </span>
               <span className="font-semibold">{formatMiles(v.precio)}</span>
@@ -102,7 +102,7 @@ function TarjetaProducto({
         <Button
           size="sm"
           variant={pares > 0 ? 'outline' : 'primary'}
-          aria-label={`${pares > 0 ? 'Editar' : 'Agregar al carrito'} ${tarjeta.codigo} ${tarjeta.color}`}
+          aria-label={`${pares > 0 ? 'Editar' : 'Agregar al carrito'} ${tarjeta.codigo} ${tarjeta.color} ${tarjeta.material}`}
           onClick={onAbrir}
         >
           {pares > 0 ? <><Pencil /> Editar cantidades</> : <><ShoppingCart /> Agregar al carrito</>}
@@ -164,7 +164,7 @@ export default function Vitrina() {
               <TarjetaMarca
                 key={marca}
                 marca={marca}
-                fotos={todas.map((t) => datos.fotos.get(claveFoto(t))).filter((x): x is string => Boolean(x)).slice(0, 4)}
+                fotos={todas.map((t) => fotoDe(datos.fotos, t)).filter((x): x is string => Boolean(x)).slice(0, 4)}
                 cantidad={todas.length}
                 coinciden={q ? coinciden.length : null}
                 onElegir={() => cambiarCarrito((c) => ({ ...c, marca }))}
@@ -216,9 +216,9 @@ export default function Vitrina() {
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {tarjetas.map((t) => (
             <TarjetaProducto
-              key={claveFoto(t)}
+              key={claveModelo(t)}
               tarjeta={t}
-              foto={datos.fotos.get(claveFoto(t))}
+              foto={fotoDe(datos.fotos, t)}
               carrito={carrito}
               onAbrir={() => setAbierta(t)}
             />
@@ -229,10 +229,10 @@ export default function Vitrina() {
       {abierta && (
         <PopupTalles
           // Con la clave, abrir otra tarjeta parte con sus propias cantidades.
-          key={claveFoto(abierta)}
+          key={claveModelo(abierta)}
           tarjeta={abierta}
-          foto={datos.fotos.get(claveFoto(abierta))}
-          existentes={lineasDeTarjeta(carrito, abierta.codigo, abierta.color)}
+          foto={fotoDe(datos.fotos, abierta)}
+          existentes={lineasDeTarjeta(carrito, abierta)}
           onCerrar={() => setAbierta(null)}
         />
       )}

@@ -87,13 +87,14 @@ export interface ImagenProducto {
   marca: string
   codigo: string
   color: string
+  material: string
   imagen_path: string
 }
 
 export const imagenesProducto = crearRecurso<ImagenProducto>(
   () =>
     traerTodo((desde, hasta) =>
-      supabase.from('producto_imagenes').select('*').order('marca').order('codigo').order('color').range(desde, hasta),
+      supabase.from('producto_imagenes').select('*').order('marca').order('codigo').order('color').order('material').range(desde, hasta),
     ),
   'No se pudieron cargar las fotos del catalogo.',
 )

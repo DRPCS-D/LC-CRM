@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { fotoDe } from './catalogo'
 import { carritoDeNota, carritoVacio, conTarjeta, itemsDe, lineaDeProducto, lineasDeTarjeta, paresDe, problemaDeLinea, totales } from './carrito'
 import type { ItemNota, Nota } from './database.types'
 import { filasDePedido, generarNotaPdf, paginar } from './notaPdf'
@@ -98,6 +99,16 @@ describe('importacion de productos', () => {
   })
 })
 
+describe('foto de cada material', () => {
+  const p = { marca: 'X', codigo: 'A1', color: 'Negro', material: 'Cuero' }
+  it('usa la propia y, si no hay, la de otro material del mismo color', () => {
+    const fotos = new Map([['x|a1|negro|sintetico', 's.jpg']])
+    expect(fotoDe(fotos, p)).toBe('s.jpg')
+    expect(fotoDe(new Map([...fotos, ['x|a1|negro|cuero', 'c.jpg']]), p)).toBe('c.jpg')
+    expect(fotoDe(fotos, { ...p, color: 'Rojo' })).toBeUndefined()
+  })
+})
+
 describe('carrito por tarjeta', () => {
   const producto = (material: string, precio: number) => ({
     id: material, codigo: 'SD-1', descripcion: 'SANDALIA', marca: 'X', color: 'NEGRO', material, talles: ['35', '36'], precio,
@@ -108,15 +119,17 @@ describe('carrito por tarjeta', () => {
     const cuero = { ...lineaDeProducto(producto('CUERO', 100)), cantidades: { 35: '2' } }
     const sint = { ...lineaDeProducto(producto('SINT', 80)), cantidades: { 36: '3' } }
     const otra = { ...lineaDeProducto({ ...producto('CUERO', 100), id: 'b', color: 'BEIGE' }), cantidades: { 35: '1' } }
-    let c = conTarjeta(carritoVacio(), 'X', 'SD-1', 'NEGRO', [cuero, sint])
-    c = conTarjeta(c, 'X', 'sd-1', 'beige', [otra])
+    let c = conTarjeta(carritoVacio(), 'X', cuero, [cuero])
+    c = conTarjeta(c, 'X', sint, [sint])
+    c = conTarjeta(c, 'X', otra, [otra])
     expect(c.lineas).toHaveLength(3)
-    expect(lineasDeTarjeta(c, 'SD-1', 'negro')).toHaveLength(2)
+    // Cada material es su propia tarjeta.
+    expect(lineasDeTarjeta(c, { codigo: 'sd-1', color: 'negro', material: 'cuero' })).toHaveLength(1)
     expect(totales(c).pares).toBe(6)
 
-    c = conTarjeta(c, 'X', 'SD-1', 'NEGRO', [{ ...cuero, cantidades: { 35: '5' } }])
-    expect(c.lineas.map((l) => [l.material, totales({ lineas: [l], descuento: '' }).pares])).toEqual([['CUERO', 1], ['CUERO', 5]])
-    expect(conTarjeta(c, 'X', 'SD-1', 'NEGRO', []).lineas).toHaveLength(1)
+    c = conTarjeta(c, 'X', cuero, [{ ...cuero, cantidades: { 35: '5' } }])
+    expect(c.lineas.map((l) => [l.material, totales({ lineas: [l], descuento: '' }).pares])).toEqual([['SINT', 3], ['CUERO', 1], ['CUERO', 5]])
+    expect(conTarjeta(c, 'X', cuero, []).lineas).toHaveLength(2)
   })
 
   it('el carrito de una nota guardada calcula lo mismo y vuelve a las mismas lineas', () => {

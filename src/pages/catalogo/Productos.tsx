@@ -7,7 +7,7 @@ import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
 import { Input, Select } from '@/components/ui/field'
 import { ConfirmModal, Modal } from '@/components/ui/modal'
 import { useCatalogo } from '@/hooks/useCatalogo'
-import { agruparModelos, claveFoto } from '@/lib/catalogo'
+import { agruparModelos, fotoDe } from '@/lib/catalogo'
 import { eliminarProducto, importarProductos } from '@/lib/catalogoDatos'
 import type { Producto } from '@/lib/database.types'
 import { formatMiles, normalizar } from '@/lib/format'
@@ -113,8 +113,8 @@ export default function Productos() {
                 return (
                   <tr key={p.id} className="border-b border-border last:border-0">
                     <td className="px-3 py-1">
-                      {fotos.has(claveFoto(p)) ? (
-                        <img src={fotos.get(claveFoto(p))} alt="" className="size-10 rounded border border-border bg-white object-contain" />
+                      {fotoDe(fotos, p) ? (
+                        <img src={fotoDe(fotos, p)} alt="" className="size-10 rounded border border-border bg-white object-contain" />
                       ) : (
                         <span className="text-xs text-muted-foreground">—</span>
                       )}

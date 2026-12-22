@@ -19,7 +19,7 @@ import { formatGs } from '@/lib/format'
 import { ordenarTalles } from '@/lib/talles'
 
 /**
- * Talles disponibles de una tarjeta (codigo + color), un bloque por material.
+ * Talles disponibles de una tarjeta (codigo, color y material), una fila por curva.
  * Lo que se confirme reemplaza lo que el carrito tenia de esa tarjeta; con
  * todo en 0 la tarjeta sale del carrito.
  */
@@ -52,7 +52,7 @@ export default function PopupTalles({
 
   function confirmar() {
     const nuevas = [...huerfanas, ...lineas.filter((l) => paresDe(l) > 0)]
-    cambiarCarrito((c) => conTarjeta(c, tarjeta.marca, tarjeta.codigo, tarjeta.color, nuevas))
+    cambiarCarrito((c) => conTarjeta(c, tarjeta.marca, tarjeta, nuevas))
     onCerrar()
   }
 
@@ -63,7 +63,7 @@ export default function PopupTalles({
     <Modal
       abierto
       titulo={`${tarjeta.codigo} — ${tarjeta.descripcion}`}
-      descripcion={`${tarjeta.color || 'Único color'} · ${conCajas ? 'elegí las cajas.' : 'cargá las cantidades por material y talle.'}`}
+      descripcion={`${[tarjeta.color || 'Único color', tarjeta.material].filter(Boolean).join(' · ')} · ${conCajas ? 'elegí las cajas.' : 'cargá las cantidades por talle.'}`}
       onCerrar={onCerrar}
       ancho="max-w-5xl"
       footer={
@@ -87,7 +87,7 @@ export default function PopupTalles({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 min-w-28 bg-card py-2 pr-3 text-left text-xs font-medium text-muted-foreground">Material</th>
+                <th className="sticky left-0 z-10 min-w-28 bg-card py-2 pr-3 text-left text-xs font-medium text-muted-foreground">Curva</th>
                 {conCajas && <th scope="col" className="px-2 py-2 text-center text-xs font-medium">Cajas</th>}
                 {columnas.map((t) => (
                   <th key={t} scope="col" className="px-1 py-2 text-center text-xs font-medium">{t}</th>
@@ -98,7 +98,7 @@ export default function PopupTalles({
               {lineas.map((l, i) => {
                 const nombre = [tarjeta.codigo, tarjeta.color, l.material, l.curva].filter(Boolean).join(' ')
                 const porCaja = paresPorCaja(l)
-                const titulo = [l.material, l.curva && `Curva ${l.curva}`].filter(Boolean).join(' · ') || 'Único'
+                const titulo = l.curva ? `Curva ${l.curva}` : 'Única'
                 const editar = (cambio: Partial<(typeof escrito)[number]>) =>
                   setEscrito((c) => c.map((x, k) => (k === i ? { ...x, ...cambio } : x)))
                 return (

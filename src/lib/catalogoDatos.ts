@@ -60,20 +60,24 @@ export async function eliminarProducto(ids: string[]): Promise<void> {
 
 // ── Fotos del catalogo (bucket publico `catalogo`) ───────────
 
-type ClaveFotoProducto = Pick<DatosProducto, 'marca' | 'codigo' | 'color'>
+type ClaveFotoProducto = Pick<DatosProducto, 'marca' | 'codigo' | 'color' | 'material'>
 
 const claveImagen = (p: ClaveFotoProducto) => ({
   marca: p.marca.trim().toLowerCase(),
   codigo: p.codigo.trim().toLowerCase(),
   color: p.color.trim().toLowerCase(),
+  material: p.material.trim().toLowerCase(),
 })
+
+const mismaClave = (a: ReturnType<typeof claveImagen>, b: ReturnType<typeof claveImagen>) =>
+  a.marca === b.marca && a.codigo === b.codigo && a.color === b.color && a.material === b.material
 
 export const urlFotoProducto = (path: string): string => supabase.storage.from('catalogo').getPublicUrl(path).data.publicUrl
 
-/** Pone, reemplaza o (con null) quita la foto de un modelo y color. */
+/** Pone, reemplaza o (con null) quita la foto de un modelo, color y material. */
 export async function guardarImagen(p: ClaveFotoProducto, foto: Blob | null): Promise<void> {
   const clave = claveImagen(p)
-  const anterior = imagenesProducto.get().find((i) => i.marca === clave.marca && i.codigo === clave.codigo && i.color === clave.color)
+  const anterior = imagenesProducto.get().find((i) => mismaClave(i, clave))
 
   if (foto === null) {
     if (!anterior) return
@@ -98,15 +102,15 @@ export async function guardarImagen(p: ClaveFotoProducto, foto: Blob | null): Pr
 async function borrarArchivoSiSobra(path: string, claveDeLaFoto: ReturnType<typeof claveImagen>): Promise<void> {
   const otra = imagenesProducto
     .get()
-    .some((i) => i.imagen_path === path && !(i.marca === claveDeLaFoto.marca && i.codigo === claveDeLaFoto.codigo && i.color === claveDeLaFoto.color))
+    .some((i) => i.imagen_path === path && !mismaClave(i, claveDeLaFoto))
   if (!otra) await supabase.storage.from('catalogo').remove([path])
 }
 
-/** Cuando un producto cambia de codigo, color o marca, su foto lo acompaña: la nueva clave apunta al mismo archivo. */
+/** Cuando un producto cambia de codigo, color, material o marca, su foto lo acompaña: la nueva clave apunta al mismo archivo. */
 export async function copiarImagen(desde: ClaveFotoProducto, hacia: ClaveFotoProducto): Promise<void> {
   const origen = claveImagen(desde)
   const destino = claveImagen(hacia)
-  const foto = imagenesProducto.get().find((i) => i.marca === origen.marca && i.codigo === origen.codigo && i.color === origen.color)
+  const foto = imagenesProducto.get().find((i) => mismaClave(i, origen))
   if (!foto) return
   const { error } = await supabase.from('producto_imagenes').upsert({ ...destino, imagen_path: foto.imagen_path })
   if (error) throw fallo(error, 'No se pudo guardar la foto.')
