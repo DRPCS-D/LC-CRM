@@ -137,6 +137,10 @@ suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
   al enviar (o al aprobar un borrador) y se libera al devolver, eliminar o editar
   (`items.reservadas`). El Excel: una fila por curva y los talles como columnas
   después de "Precio" (números = cerrada, "x" = libre); reimportar reemplaza el stock.
+- **Un producto en pantalla = varias filas** (una por curva, `012_guardar_curvas.sql`):
+  `agruparModelos()` las junta y `FormProducto` las guarda con `guardar_curvas()`
+  (todo o nada). El precio es el mismo para todas las curvas (lo aplican la
+  pantalla y la importación; la base no lo exige).
 - El número de nota es correlativo (`contador_notas`, sin grants); borrar deja hueco.
 - Fotos de producto: bucket **público** `catalogo` (muchas fotos juntas), una por
   marca+código+color, que comparten los materiales. Escribe solo el admin.

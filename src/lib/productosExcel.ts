@@ -72,6 +72,8 @@ export function productosDeMatriz(matriz: unknown[][]): Lectura | { error: strin
 
   const productos = new Map<string, DatosProducto>()
   const errores: Lectura['errores'] = []
+  // El precio es el mismo para todas las curvas de un producto.
+  const precios = new Map<string, number>()
   filas.slice(iEnc + 1).forEach((f, i) => {
     const fila = iEnc + 2 + i
     const celda = (c: Columna) => (col(c) < 0 ? null : f[col(c)])
@@ -133,6 +135,12 @@ export function productosDeMatriz(matriz: unknown[][]): Lectura | { error: strin
       cajas: composicion ? cajas : null,
     }
     const k = claveProducto(p)
+    const modelo = claveProducto({ ...p, curva: '' })
+    if ((precios.get(modelo) ?? p.precio) !== p.precio) {
+      errores.push({ fila, motivo: 'Precio distinto al de otra curva del mismo producto.' })
+      return
+    }
+    precios.set(modelo, p.precio)
     if (productos.has(k)) errores.push({ fila, motivo: 'Repite otra fila: para otra curva, completá la columna "Curva".' })
     else productos.set(k, p)
   })

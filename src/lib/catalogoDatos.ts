@@ -34,8 +34,12 @@ function fallo(e: ErrorDb | null, porDefecto: string): Error {
 
 // ── Productos ────────────────────────────────────────────────
 
-export async function guardarProducto(p: DatosProducto, id?: string): Promise<void> {
-  const { error } = id ? await supabase.from('productos').update(p).eq('id', id) : await supabase.from('productos').insert(p)
+/** Una curva a guardar: sin `id` se crea. `cajas_antes` es el stock que mostraba la pantalla. */
+export type FilaCurva = DatosProducto & { id?: string; cajas_antes: number | null }
+
+/** Crea, cambia y quita las curvas de un producto: todo o nada (012_guardar_curvas.sql). */
+export async function guardarCurvas(filas: FilaCurva[], quitadas: string[]): Promise<void> {
+  const { error } = await supabase.rpc('guardar_curvas', { p_filas: filas, p_borrar: quitadas })
   if (error) throw fallo(error, 'No se pudo guardar el producto.')
   await productos.refetch()
 }
@@ -47,8 +51,9 @@ export async function importarProductos(lista: DatosProducto[]): Promise<void> {
   await productos.refetch()
 }
 
-export async function eliminarProducto(id: string): Promise<void> {
-  const { error } = await supabase.from('productos').delete().eq('id', id)
+/** Borra un producto con todas sus curvas. */
+export async function eliminarProducto(ids: string[]): Promise<void> {
+  const { error } = await supabase.from('productos').delete().in('id', ids)
   if (error) throw fallo(error, 'No se pudo eliminar el producto.')
   await productos.refetch()
 }

@@ -26,3 +26,20 @@ export function agruparTarjetas(productos: Producto[], marca: string): Tarjeta[]
 
 export const nombreVariante = (v: { color: string; material: string; curva?: string }) =>
   [v.color, v.material, v.curva && `Curva ${v.curva}`].filter(Boolean).join(' · ') || 'Único'
+
+type Modelo = Pick<Producto, 'marca' | 'codigo' | 'color' | 'material'>
+
+/** Lo que identifica a un producto en pantalla; sus curvas lo comparten. */
+export const claveModelo = (p: Modelo) => [p.marca, p.codigo, p.color, p.material].map((s) => s.trim().toLowerCase()).join('|')
+
+/** Las filas de `productos` de cada producto (una por curva), en el orden recibido. */
+export function agruparModelos(productos: Producto[]): Producto[][] {
+  const grupos = new Map<string, Producto[]>()
+  for (const p of productos) {
+    const k = claveModelo(p)
+    const g = grupos.get(k)
+    if (g) g.push(p)
+    else grupos.set(k, [p])
+  }
+  return [...grupos.values()]
+}

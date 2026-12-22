@@ -82,6 +82,17 @@ describe('importacion de productos', () => {
     expect(r.errores.map((e) => e.fila)).toEqual([5, 6, 7, 8])
   })
 
+  it('rechaza precios distintos entre curvas del mismo producto', () => {
+    const r = productosDeMatriz([
+      enc,
+      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 'A', '', 5, 95000, 1],
+      ['A1', 'Bota', 'X', 'Negro', 'Cuero', 'B', '', 5, 99000, 2],
+    ])
+    if ('error' in r) throw new Error(r.error)
+    expect(r.productos).toHaveLength(1)
+    expect(r.errores.map((e) => e.fila)).toEqual([3])
+  })
+
   it('pide las columnas de talles', () => {
     expect(productosDeMatriz([['Codigo', 'Descripcion', 'Marca', 'Precio']])).toHaveProperty('error')
   })
