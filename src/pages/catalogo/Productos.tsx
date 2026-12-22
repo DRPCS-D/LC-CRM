@@ -14,6 +14,7 @@ import { formatMiles, normalizar, parseEntero } from '@/lib/format'
 import { prepararFotoProducto } from '@/lib/imagen'
 import { descargarPlantilla, leerExcel, resumenImportacion, type Lectura } from '@/lib/productosExcel'
 import { escribirCurva, escribirTalles, leerCurva, leerTalles } from '@/lib/talles'
+import EditorCaja from './EditorCaja'
 
 const MAX_VISIBLES = 200
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -93,7 +94,7 @@ function FormProducto({
     const precio = parseEntero(f.precio)
     if (!f.codigo.trim() || !f.descripcion.trim() || !f.marca.trim()) return toast.error('Completá código, descripción y marca.')
     if (!cerrada && !talles.length) return toast.error('Indicá al menos un talle.')
-    if (cerrada && !composicion?.length) return toast.error('Escribí la composición como talle/cantidad: 34/1 35/2.')
+    if (cerrada && !composicion?.length) return toast.error('Agregá al menos un talle a la caja.')
     if (cerrada && f.cajas === '') return toast.error('Indicá las cajas disponibles.')
     if (precio === null) return toast.error('Indicá el precio.')
     setGuardando(true)
@@ -125,8 +126,8 @@ function FormProducto({
   }
 
   return (
-    <Modal abierto titulo={producto ? 'Editar producto' : 'Nuevo producto'} onCerrar={onCerrar}>
-      <form onSubmit={guardar} className="grid gap-3 sm:grid-cols-2">
+    <Modal abierto titulo={producto ? 'Editar producto' : 'Nuevo producto'} onCerrar={onCerrar} ancho="max-w-4xl">
+      <form onSubmit={guardar} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Código"><Input autoFocus {...campo('codigo')} /></Field>
         <Field label="Marca">
           <Input list="marcas" {...campo('marca')} />
@@ -145,10 +146,10 @@ function FormProducto({
         </Field>
         {cerrada ? (
           <>
-            <Field label="Composición de la caja" hint={totalCurva ? `${totalCurva} pares por caja` : 'Ej.: 34/1 35/2 36/3'}>
-              <Input {...campo('composicion')} />
+            <Field label="Cajas disponibles" className="sm:col-span-2"><Input inputMode="numeric" {...campo('cajas')} /></Field>
+            <Field label="Composición de la caja" className="min-w-0 sm:col-span-2 lg:col-span-4">
+              <EditorCaja valor={f.composicion} onCambiar={(composicion) => setF((a) => ({ ...a, composicion }))} />
             </Field>
-            <Field label="Cajas disponibles"><Input inputMode="numeric" {...campo('cajas')} /></Field>
           </>
         ) : (
           <>
@@ -158,14 +159,14 @@ function FormProducto({
             <Field label="Pares por caja" hint="Vacío: pares sueltos, sin límite."><Input inputMode="numeric" {...campo('paresCaja')} /></Field>
           </>
         )}
-        <Field label="Foto" className="sm:col-span-2" hint="La comparten los materiales del mismo código y color.">
-          <div className="flex items-center gap-3">
+        <Field label="Foto" className="sm:col-span-2 lg:col-span-4" hint="La comparten los materiales del mismo código y color.">
+          <div className="flex flex-wrap items-center gap-3">
             {foto && <img src={foto} alt="Foto del producto" className="size-20 rounded-md border border-border bg-white object-contain" />}
             <input
               type="file"
               accept="image/*"
               aria-label="Foto"
-              className="text-xs"
+              className="max-w-full text-xs"
               onChange={(e) => elegirFoto(e.target.files?.[0])}
             />
             {foto && (
@@ -173,7 +174,7 @@ function FormProducto({
             )}
           </div>
         </Field>
-        <div className="flex justify-end gap-2 sm:col-span-2">
+        <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
           <Button type="button" variant="outline" onClick={onCerrar}>Cancelar</Button>
           <Button type="submit" disabled={guardando}>Guardar</Button>
         </div>
