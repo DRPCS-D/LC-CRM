@@ -71,6 +71,7 @@ export default function FormProducto({
   const [f, setF] = useState({
     codigo: base?.codigo ?? '',
     marca: base?.marca ?? '',
+    proveedor: base?.proveedor ?? '',
     descripcion: base?.descripcion ?? '',
     color: base?.color ?? '',
     material: base?.material ?? '',
@@ -92,6 +93,7 @@ export default function FormProducto({
   const foto = propia ?? prestada
   const varias = curvas.length > 1
   const marcas = [...new Set(todos.map((p) => p.marca))]
+  const proveedores = [...new Set(todos.map((p) => p.proveedor).filter(Boolean))]
 
   useEffect(() => {
     if (!fotoNueva) return setPrevia(null)
@@ -137,6 +139,7 @@ export default function FormProducto({
       codigo: f.codigo.trim(),
       descripcion: f.descripcion.trim(),
       marca: f.marca.trim(),
+      proveedor: f.proveedor.trim(),
       color: f.color.trim(),
       material: f.material.trim(),
       curva: c.nombre.trim(),
@@ -190,8 +193,12 @@ export default function FormProducto({
           <Input list="marcas" {...campo('marca')} />
           <datalist id="marcas">{marcas.map((m) => <option key={m} value={m} />)}</datalist>
         </Field>
-        <Field label="Descripción" className="sm:col-span-2"><Input {...campo('descripcion')} /></Field>
+        <Field label="Proveedor">
+          <Input list="proveedores" {...campo('proveedor')} />
+          <datalist id="proveedores">{proveedores.map((p) => <option key={p} value={p} />)}</datalist>
+        </Field>
         <Field label="Color"><Input {...campo('color')} /></Field>
+        <Field label="Descripción" className="sm:col-span-2"><Input {...campo('descripcion')} /></Field>
         <Field label="Material"><Input {...campo('material')} /></Field>
         <Field label="Precio por par (Gs.)" hint={varias ? 'El mismo para todas las curvas.' : undefined}>
           <Input inputMode="numeric" {...campo('precio')} />

@@ -1,29 +1,56 @@
-import { Download, Package, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { Download, ListFilter, Package, Plus, Upload } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardBody } from '@/components/ui/card'
 import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
-import { Input, Select } from '@/components/ui/field'
 import { ConfirmModal, Modal } from '@/components/ui/modal'
+import { MultiSelect } from '@/components/ui/multiselect'
+import { AccionBuscador, Buscador, Th } from '@/components/ui/tabla'
 import { useCatalogo } from '@/hooks/useCatalogo'
+import { useEstadoSesion } from '@/hooks/useEstadoSesion'
 import { agruparModelos, fotoDe } from '@/lib/catalogo'
 import { eliminarProducto, importarProductos } from '@/lib/catalogoDatos'
 import type { Producto } from '@/lib/database.types'
 import { formatMiles, normalizar } from '@/lib/format'
+import { opcionesDe, ordenar, type Orden } from '@/lib/orden'
 import { descargarPlantilla, leerExcel, resumenImportacion, type Lectura } from '@/lib/productosExcel'
-import { escribirCurva, escribirTalles } from '@/lib/talles'
 import FormProducto from './FormProducto'
+import ProductoDetalle from './ProductoDetalle'
 
 const MAX_VISIBLES = 200
+
+type CampoOrden = 'codigo' | 'descripcion' | 'marca' | 'proveedor' | 'color' | 'material' | 'precio'
+
+const COLUMNAS: [CampoOrden, string][] = [
+  ['codigo', 'Código'],
+  ['descripcion', 'Descripción'],
+  ['marca', 'Marca'],
+  ['proveedor', 'Proveedor'],
+  ['color', 'Color'],
+  ['material', 'Material'],
+  ['precio', 'Precio'],
+]
+
+interface Filtros {
+  busqueda: string
+  marcas: string[]
+  proveedores: string[]
+  orden: Orden<CampoOrden>
+}
+
+const FILTROS_INICIALES: Filtros = { busqueda: '', marcas: [], proveedores: [], orden: { campo: 'codigo', dir: 'asc' } }
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export default function Productos() {
   const { productos, fotos, loading, error } = useCatalogo()
-  const [marca, setMarca] = useState('')
-  const [buscar, setBuscar] = useState('')
+  const [f, setF] = useEstadoSesion<Filtros>('productos.filtros', FILTROS_INICIALES)
+  const cambiar = (p: Partial<Filtros>) => setF((s) => ({ ...s, ...p }))
+  const [panel, setPanel] = useState(false)
   const [editando, setEditando] = useState<Producto[] | null>(null)
   const [borrando, setBorrando] = useState<Producto[] | null>(null)
+  // Los ids del producto abierto: tras guardar o refrescar se vuelve a buscar.
+  const [abierto, setAbierto] = useState<string[]>([])
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const [importando, setImportando] = useState(false)
   const archivo = useRef<HTMLInputElement>(null)
@@ -31,16 +58,19 @@ export default function Productos() {
   if (loading && productos.length === 0) return <Cargando />
   if (error && productos.length === 0) return <ErrorBox mensaje={error} />
 
-  const marcas = [...new Set(productos.map((p) => p.marca))]
-  const q = normalizar(buscar)
-  // Una fila por producto; se muestra si alguna de sus curvas coincide.
-  const filtrados = agruparModelos(productos).filter((g) =>
-    g.some(
-      (p) =>
-        (!marca || p.marca === marca) &&
-        (!q || normalizar(`${p.codigo} ${p.descripcion} ${p.color} ${p.material} ${p.curva}`).includes(q)),
-    ),
+  const q = normalizar(f.busqueda)
+  // Una fila por producto; se muestra si alguna de sus curvas coincide con la búsqueda.
+  const coinciden = agruparModelos(productos).filter(
+    ([p, ...resto]) =>
+      (!f.marcas.length || f.marcas.includes(p.marca)) &&
+      (!f.proveedores.length || f.proveedores.includes(p.proveedor)) &&
+      (!q || [p, ...resto].some((c) => normalizar(`${c.codigo} ${c.descripcion} ${c.proveedor} ${c.color} ${c.material} ${c.curva}`).includes(q))),
   )
+  const filtrados = ordenar(coinciden, f.orden, (g, campo) => g[0][campo])
+  const nFiltros = f.marcas.length + f.proveedores.length
+  const th = { orden: f.orden, onOrdenar: (orden: Orden<CampoOrden>) => cambiar({ orden }) }
+  const detalle = agruparModelos(productos).find((g) => g.some((p) => abierto.includes(p.id)))
+  const abrir = (g: Producto[]) => setAbierto(g.map((p) => p.id))
   const resumen = lectura && resumenImportacion(lectura.productos, productos)
 
   async function elegirArchivo(f: File | undefined) {
@@ -70,6 +100,7 @@ export default function Productos() {
     try {
       await eliminarProducto(borrando.map((p) => p.id))
       setBorrando(null)
+      setAbierto([])
     } catch (e) {
       toast.error(mensaje(e))
     }
@@ -78,11 +109,13 @@ export default function Productos() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Select className="w-auto" value={marca} onChange={(e) => setMarca(e.target.value)} aria-label="Marca">
-          <option value="">Todas las marcas</option>
-          {marcas.map((m) => <option key={m}>{m}</option>)}
-        </Select>
-        <Input className="w-56" placeholder="Buscar código o descripción…" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        <Buscador
+          valor={f.busqueda}
+          onCambiar={(busqueda) => cambiar({ busqueda })}
+          placeholder="Código o descripción…"
+          className="w-full sm:w-80"
+          acciones={<AccionBuscador icono={ListFilter} titulo="Filtros" onClick={() => setPanel((a) => !a)} insignia={nFiltros} activo={panel} />}
+        />
         <div className="ml-auto flex flex-wrap gap-2">
           <Button variant="ghost" onClick={() => descargarPlantilla().catch((e) => toast.error(mensaje(e)))}>
             <Download /> Plantilla
@@ -93,25 +126,44 @@ export default function Productos() {
         </div>
       </div>
 
+      {panel && (
+        <Card>
+          <CardBody className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <MultiSelect label="Marca" opciones={opcionesDe(productos, (p) => p.marca)} seleccion={f.marcas} onCambiar={(marcas) => cambiar({ marcas })} />
+            <MultiSelect label="Proveedor" opciones={opcionesDe(productos, (p) => p.proveedor)} seleccion={f.proveedores} onCambiar={(proveedores) => cambiar({ proveedores })} />
+            <div className="flex items-end">
+              <Button variant="ghost" onClick={() => cambiar({ marcas: [], proveedores: [] })} disabled={nFiltros === 0}>
+                Limpiar filtros
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
       <Card className="overflow-x-auto">
         {filtrados.length === 0 ? (
           <Vacio icono={Package} titulo="No hay productos" descripcion="Cargá uno nuevo o importá un Excel con la plantilla." />
         ) : (
           <table className="w-full text-sm">
-            <thead>
+            <thead className="whitespace-nowrap">
               <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                {['Foto', 'Código', 'Descripción','Marca', 'Color', 'Material', 'Curva', 'Talles', 'Cajas'].map((t) => (
-                  <th key={t} className="px-3 py-2 font-medium">{t}</th>
+                <Th>Foto</Th>
+                {COLUMNAS.map(([campo, titulo]) => (
+                  <Th key={campo} campo={campo} {...th} className={campo === 'precio' ? 'text-right' : undefined}>{titulo}</Th>
                 ))}
-                <th className="px-3 py-2 text-right font-medium">Precio</th>
-                <th />
               </tr>
             </thead>
             <tbody>
               {filtrados.slice(0, MAX_VISIBLES).map((g) => {
                 const p = g[0]
                 return (
-                  <tr key={p.id} className="border-b border-border last:border-0">
+                  <tr
+                    key={p.id}
+                    tabIndex={0}
+                    onClick={() => abrir(g)}
+                    onKeyDown={(e) => e.key === 'Enter' && abrir(g)}
+                    className="cursor-pointer border-b border-border last:border-0 hover:bg-accent/40"
+                  >
                     <td className="px-3 py-1">
                       {fotoDe(fotos, p) ? (
                         <img src={fotoDe(fotos, p)} alt="" className="size-10 rounded border border-border bg-white object-contain" />
@@ -119,26 +171,12 @@ export default function Productos() {
                         <span className="text-xs text-muted-foreground">—</span>
                       )}
                     </td>
-                    <td className="tabular px-3 py-2">{p.codigo}</td>
-                    <td className="px-3 py-2">{p.descripcion}</td>
-                    <td className="px-3 py-2">{p.marca}</td>
-                    <td className="px-3 py-2">{p.color}</td>
-                    <td className="px-3 py-2">{p.material}</td>
-                    <td className="px-3 py-2">{g.map((c) => <div key={c.id}>{c.curva}</div>)}</td>
-                    <td className="tabular px-3 py-2">
-                      {g.map((c) => (
-                        <div key={c.id}>
-                          {c.composicion ? escribirCurva(c.composicion) : escribirTalles(c.talles)}
-                          {!c.composicion && c.pares_caja ? ` (caja de ${c.pares_caja})` : ''}
-                        </div>
-                      ))}
-                    </td>
-                    <td className="tabular px-3 py-2">{g.map((c) => <div key={c.id}>{c.cajas ?? '—'}</div>)}</td>
-                    <td className="tabular px-3 py-2 text-right">{formatMiles(p.precio)}</td>
-                    <td className="whitespace-nowrap px-2 text-right">
-                      <Button variant="ghost" size="icon" aria-label={`Editar ${p.codigo}`} onClick={() => setEditando(g)}><Pencil /></Button>
-                      <Button variant="ghost" size="icon" aria-label={`Eliminar ${p.codigo}`} onClick={() => setBorrando(g)}><Trash2 /></Button>
-                    </td>
+                    <td className="tabular whitespace-nowrap px-3 py-2 font-medium">{p.codigo}</td>
+                    <td className="max-w-[18rem] truncate whitespace-nowrap px-3 py-2" title={p.descripcion}>{p.descripcion}</td>
+                    {[p.marca, p.proveedor, p.color, p.material].map((v, i) => (
+                      <td key={i} className="max-w-[10rem] truncate whitespace-nowrap px-3 py-2 text-muted-foreground" title={v}>{v}</td>
+                    ))}
+                    <td className="tabular whitespace-nowrap px-3 py-2 text-right">{formatMiles(p.precio)}</td>
                   </tr>
                 )
               })}
@@ -151,6 +189,19 @@ export default function Productos() {
           </p>
         )}
       </Card>
+
+      {detalle && !editando && (
+        <ProductoDetalle
+          grupo={detalle}
+          lista={filtrados}
+          fotos={fotos}
+          tapado={Boolean(borrando)}
+          onCambiar={abrir}
+          onCerrar={() => setAbierto([])}
+          onEditar={() => setEditando(detalle)}
+          onBorrar={() => setBorrando(detalle)}
+        />
+      )}
 
       {editando && (
         <FormProducto

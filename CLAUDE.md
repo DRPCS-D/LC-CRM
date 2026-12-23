@@ -141,6 +141,9 @@ suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
   `agruparModelos()` las junta y `FormProducto` las guarda con `guardar_curvas()`
   (todo o nada). El precio es el mismo para todas las curvas (lo aplican la
   pantalla y la importación; la base no lo exige).
+- `productos.proveedor` (`015_proveedor.sql`) va por producto, porque una marca
+  puede venir de dos proveedores. No identifica al producto y todavía no se usa en
+  el catálogo (las tarjetas de selección siguen siendo por marca).
 - El número de nota es correlativo (`contador_notas`, sin grants); borrar deja hueco.
 - Fotos de producto: bucket **público** `catalogo` (muchas fotos juntas), una por
   marca+código+color+material (`013_fotos_por_material.sql`); un material sin foto

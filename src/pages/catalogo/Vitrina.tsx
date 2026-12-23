@@ -1,6 +1,7 @@
 import { ArrowLeft, ImageOff, Pencil, Search, ShoppingCart, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { VisorImagen } from '@/components/VisorImagen'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
@@ -65,6 +66,7 @@ function TarjetaProducto({
   carrito: Carrito
   onAbrir: () => void
 }) {
+  const [visor, setVisor] = useState(false)
   const enCarrito = lineasDeTarjeta(carrito, tarjeta)
   const pares = enCarrito.reduce((s, l) => s + paresDe(l), 0)
 
@@ -72,7 +74,9 @@ function TarjetaProducto({
     <Card className="flex flex-col overflow-hidden">
       <div className="relative flex aspect-square items-center justify-center bg-white">
         {foto ? (
-          <img src={foto} alt={`${tarjeta.descripcion} ${tarjeta.color} ${tarjeta.material}`} className="size-full object-contain" />
+          <button type="button" className="size-full cursor-zoom-in" aria-label={`Ampliar foto ${tarjeta.codigo} ${tarjeta.color} ${tarjeta.material}`} onClick={() => setVisor(true)}>
+            <img src={foto} alt={`${tarjeta.descripcion} ${tarjeta.color} ${tarjeta.material}`} className="size-full object-contain" />
+          </button>
         ) : (
           <ImageOff className="size-8 text-neutral-300" aria-label="Sin foto" />
         )}
@@ -108,6 +112,7 @@ function TarjetaProducto({
           {pares > 0 ? <><Pencil /> Editar cantidades</> : <><ShoppingCart /> Agregar al carrito</>}
         </Button>
       </div>
+      <VisorImagen src={visor ? (foto ?? null) : null} alt={`${tarjeta.codigo} ${tarjeta.descripcion}`} onCerrar={() => setVisor(false)} />
     </Card>
   )
 }

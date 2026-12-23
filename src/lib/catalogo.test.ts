@@ -41,7 +41,7 @@ describe('curvas', () => {
     expect(escribirCurva(leerCurva('34/1 35/2')!)).toBe('34/1 35/2')
   })
 
-  const producto = { id: 'p', codigo: 'A', descripcion: 'B', marca: 'X', color: '', material: '', curva: '', precio: 1000, talles: ['34', '35'] }
+  const producto = { id: 'p', codigo: 'A', descripcion: 'B', marca: 'X', proveedor: '', color: '', material: '', curva: '', precio: 1000, talles: ['34', '35'] }
 
   it('cerrada: se eligen cajas y se guardan los pares multiplicados', () => {
     const l = lineaDeProducto({ ...producto, composicion: leerCurva('34/1 35/2'), pares_caja: 3, cajas: 2 })
@@ -111,7 +111,7 @@ describe('foto de cada material', () => {
 
 describe('carrito por tarjeta', () => {
   const producto = (material: string, precio: number) => ({
-    id: material, codigo: 'SD-1', descripcion: 'SANDALIA', marca: 'X', color: 'NEGRO', material, talles: ['35', '36'], precio,
+    id: material, codigo: 'SD-1', descripcion: 'SANDALIA', marca: 'X', proveedor: '', color: 'NEGRO', material, talles: ['35', '36'], precio,
     curva: '', composicion: null, pares_caja: null, cajas: null,
   })
 

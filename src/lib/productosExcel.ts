@@ -3,13 +3,14 @@ import type { CantidadTalle, DatosProducto, Producto } from '@/lib/database.type
 import { normalizar, parseEntero } from './format'
 import { ordenarTalles } from './talles'
 
-type Columna = 'codigo' | 'descripcion' | 'marca' | 'color' | 'material' | 'curva' | 'paresCaja' | 'cajas' | 'precio'
+type Columna = 'codigo' | 'descripcion' | 'marca' | 'proveedor' | 'color' | 'material' | 'curva' | 'paresCaja' | 'cajas' | 'precio'
 
 /** Nombres aceptados para cada columna (sin tildes, minusculas, sin espacios). */
 const ALIAS: Record<Columna, string[]> = {
   codigo: ['codigo', 'cod', 'referencia', 'ref'],
   descripcion: ['descripcion', 'producto', 'detalle'],
   marca: ['marca'],
+  proveedor: ['proveedor'],
   color: ['color'],
   material: ['material'],
   curva: ['curva'],
@@ -18,7 +19,7 @@ const ALIAS: Record<Columna, string[]> = {
   precio: ['precio', 'preciounitario', 'preciogs'],
 }
 const OBLIGATORIAS: Columna[] = ['codigo', 'descripcion', 'marca', 'precio']
-const ENCABEZADOS = ['Codigo', 'Descripcion', 'Marca', 'Color', 'Material', 'Curva', 'Pares por caja', 'Cajas', 'Precio']
+const ENCABEZADOS = ['Codigo', 'Descripcion', 'Marca', 'Proveedor', 'Color', 'Material', 'Curva', 'Pares por caja', 'Cajas', 'Precio']
 
 export interface Lectura {
   productos: DatosProducto[]
@@ -125,6 +126,7 @@ export function productosDeMatriz(matriz: unknown[][]): Lectura | { error: strin
       codigo: dato('codigo'),
       descripcion: dato('descripcion'),
       marca: dato('marca'),
+      proveedor: dato('proveedor'),
       color: dato('color'),
       material: dato('material'),
       curva: dato('curva'),
@@ -177,13 +179,13 @@ export async function descargarPlantilla(): Promise<void> {
   const libro = new ExcelJS.Workbook()
   const hoja = libro.addWorksheet('Productos')
   const talles = ['34', '35', '36', '37', '38', '39', '40']
-  const anchos = [14, 34, 16, 12, 12, 10, 15, 8, 12]
+  const anchos = [14, 34, 16, 18, 12, 12, 10, 15, 8, 12]
   hoja.columns = [...ENCABEZADOS, ...talles].map((header, i) => ({ header, width: anchos[i] ?? 6 }))
   // Texto, para que Excel no convierta un codigo o un talle doble (33/34) en fecha o numero.
   hoja.getColumn(1).numFmt = '@'
   hoja.getRow(1).numFmt = '@'
   const datos = (color: string, curva: string, paresCaja: number | null, cajas: number | null) => [
-    '7101.201', 'SANDALIA DAMA', 'EJEMPLO', color, 'CUERO', curva, paresCaja, cajas, 95000,
+    '7101.201', 'SANDALIA DAMA', 'EJEMPLO', 'PROVEEDOR', color, 'CUERO', curva, paresCaja, cajas, 95000,
   ]
   hoja.addRows([
     [...datos('NEGRO', 'A', 12, 5), 1, 2, 3, 3, 2, 1],

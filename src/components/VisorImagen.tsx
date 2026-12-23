@@ -8,11 +8,11 @@ const ZOOM_MAX = 5
 const ZOOM_DOBLE = 2.5
 
 /**
- * Visor a pantalla completa con zoom, para leer la foto de un pedido:
+ * Visor a pantalla completa con zoom, para leer la foto de un pedido (o ver un producto):
  * doble clic / doble toque alterna 1× ↔ 2.5×, la rueda del mouse hace zoom,
  * y con zoom se arrastra para mover.
  */
-export function VisorImagen({ src, onCerrar }: { src: string | null; onCerrar: () => void }) {
+export function VisorImagen({ src, alt = 'Foto del pedido', onCerrar }: { src: string | null; alt?: string; onCerrar: () => void }) {
   const [zoom, setZoom] = useState(1)
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const arrastre = useRef<{ x: number; y: number; px: number; py: number } | null>(null)
@@ -88,7 +88,7 @@ export function VisorImagen({ src, onCerrar }: { src: string | null; onCerrar: (
       >
         <img
           src={src}
-          alt="Foto del pedido"
+          alt={alt}
           draggable={false}
           className="absolute inset-0 m-auto max-h-full max-w-full select-none object-contain"
           style={{
