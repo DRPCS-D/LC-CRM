@@ -8,7 +8,7 @@ import type { Producto } from '@/lib/database.types'
 import { formatGs } from '@/lib/format'
 import { escribirCurva, escribirTalles } from '@/lib/talles'
 
-function Dato({ label, children }: { label: string; children: ReactNode }) {
+export function Dato({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <p className="text-xs text-muted-foreground">{label}</p>
