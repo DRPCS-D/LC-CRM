@@ -1,7 +1,6 @@
 import { ArrowLeft, ImageOff, Pencil, Search, ShoppingCart, Tag } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { VisorImagen } from '@/components/VisorImagen'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Cargando, ErrorBox, Vacio } from '@/components/ui/estado'
@@ -11,6 +10,7 @@ import { cambiarCarrito, lineasDeTarjeta, paresDe, useCarrito, vaciarCarrito, ty
 import { agruparTarjetas, claveModelo, fotoDe, type Tarjeta } from '@/lib/catalogo'
 import { formatMiles, normalizar } from '@/lib/format'
 import AvisoEdicion from './AvisoEdicion'
+import DetalleTarjeta from './DetalleTarjeta'
 import PopupTalles from './PopupTalles'
 
 /** Tarjeta de marca: un collage con las fotos de sus productos. */
@@ -60,23 +60,26 @@ function TarjetaProducto({
   foto,
   carrito,
   onAbrir,
+  onVer,
 }: {
   tarjeta: Tarjeta
   foto: string | undefined
   carrito: Carrito
+  /** Cargar cantidades. */
   onAbrir: () => void
+  /** Ver toda la información. */
+  onVer: () => void
 }) {
-  const [visor, setVisor] = useState(false)
   const enCarrito = lineasDeTarjeta(carrito, tarjeta)
   const pares = enCarrito.reduce((s, l) => s + paresDe(l), 0)
 
   return (
-    <Card className="flex flex-col overflow-hidden">
+    <Card className="relative flex cursor-pointer flex-col overflow-hidden transition-shadow hover:shadow-md">
+      {/* Cubre toda la tarjeta; el botón del carrito queda por encima. */}
+      <button type="button" className="absolute inset-0 z-10" aria-label={`Ver ${tarjeta.codigo} ${tarjeta.color} ${tarjeta.material}`} onClick={onVer} />
       <div className="relative flex aspect-square items-center justify-center bg-white">
         {foto ? (
-          <button type="button" className="size-full cursor-zoom-in" aria-label={`Ampliar foto ${tarjeta.codigo} ${tarjeta.color} ${tarjeta.material}`} onClick={() => setVisor(true)}>
-            <img src={foto} alt={`${tarjeta.descripcion} ${tarjeta.color} ${tarjeta.material}`} className="size-full object-contain" />
-          </button>
+          <img src={foto} alt={`${tarjeta.descripcion} ${tarjeta.color} ${tarjeta.material}`} className="size-full object-contain" />
         ) : (
           <ImageOff className="size-8 text-neutral-300" aria-label="Sin foto" />
         )}
@@ -105,6 +108,7 @@ function TarjetaProducto({
         </ul>
         <Button
           size="sm"
+          className="relative z-20"
           variant={pares > 0 ? 'outline' : 'primary'}
           aria-label={`${pares > 0 ? 'Editar' : 'Agregar al carrito'} ${tarjeta.codigo} ${tarjeta.color} ${tarjeta.material}`}
           onClick={onAbrir}
@@ -112,7 +116,6 @@ function TarjetaProducto({
           {pares > 0 ? <><Pencil /> Editar cantidades</> : <><ShoppingCart /> Agregar al carrito</>}
         </Button>
       </div>
-      <VisorImagen src={visor ? (foto ?? null) : null} alt={`${tarjeta.codigo} ${tarjeta.descripcion}`} onCerrar={() => setVisor(false)} />
     </Card>
   )
 }
@@ -123,6 +126,7 @@ export default function Vitrina() {
   const datos = { productos, fotos }
   const [buscar, setBuscar] = useState('')
   const [abierta, setAbierta] = useState<Tarjeta | null>(null)
+  const [viendo, setViendo] = useState<Tarjeta | null>(null)
 
   if (loading && productos.length === 0) return <Cargando />
   if (error && productos.length === 0) return <ErrorBox mensaje={error} />
@@ -131,7 +135,7 @@ export default function Vitrina() {
   const bloqueada = carrito.lineas.length > 0 || carrito.notaId !== null
   const q = normalizar(buscar)
   const coincide = (t: Tarjeta) =>
-    !q || normalizar(`${t.codigo} ${t.descripcion} ${t.color} ${t.variantes.map((v) => v.material).join(' ')}`).includes(q)
+    !q || normalizar(`${t.codigo} ${t.descripcion} ${t.color} ${t.material} ${t.variantes[0].detalle}`).includes(q)
   const tarjetas = agruparTarjetas(datos.productos, carrito.marca).filter(coincide)
 
   const buscador = (
@@ -226,9 +230,24 @@ export default function Vitrina() {
               foto={fotoDe(datos.fotos, t)}
               carrito={carrito}
               onAbrir={() => setAbierta(t)}
+              onVer={() => setViendo(t)}
             />
           ))}
         </div>
+      )}
+
+      {viendo && (
+        <DetalleTarjeta
+          key={claveModelo(viendo)}
+          tarjeta={viendo}
+          foto={fotoDe(datos.fotos, viendo)}
+          enCarrito={lineasDeTarjeta(carrito, viendo).reduce((s, l) => s + paresDe(l), 0)}
+          onCerrar={() => setViendo(null)}
+          onAgregar={() => {
+            setAbierta(viendo)
+            setViendo(null)
+          }}
+        />
       )}
 
       {abierta && (

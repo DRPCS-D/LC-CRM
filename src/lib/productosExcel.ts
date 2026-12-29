@@ -3,12 +3,13 @@ import type { CantidadTalle, DatosProducto, Producto } from '@/lib/database.type
 import { normalizar, parseEntero } from './format'
 import { ordenarTalles } from './talles'
 
-type Columna = 'codigo' | 'descripcion' | 'marca' | 'proveedor' | 'color' | 'material' | 'curva' | 'paresCaja' | 'cajas' | 'precio'
+type Columna = 'codigo' | 'descripcion' | 'detalle' | 'marca' | 'proveedor' | 'color' | 'material' | 'curva' | 'paresCaja' | 'cajas' | 'precio'
 
 /** Nombres aceptados para cada columna (sin tildes, minusculas, sin espacios). */
 const ALIAS: Record<Columna, string[]> = {
   codigo: ['codigo', 'cod', 'referencia', 'ref'],
-  descripcion: ['descripcion', 'producto', 'detalle'],
+  descripcion: ['descripcion', 'producto'],
+  detalle: ['detalle', 'descripcionlarga'],
   marca: ['marca'],
   proveedor: ['proveedor'],
   color: ['color'],
@@ -19,7 +20,7 @@ const ALIAS: Record<Columna, string[]> = {
   precio: ['precio', 'preciounitario', 'preciogs'],
 }
 const OBLIGATORIAS: Columna[] = ['codigo', 'descripcion', 'marca', 'precio']
-const ENCABEZADOS = ['Codigo', 'Descripcion', 'Marca', 'Proveedor', 'Color', 'Material', 'Curva', 'Pares por caja', 'Cajas', 'Precio']
+const ENCABEZADOS = ['Codigo', 'Descripcion', 'Detalle', 'Marca', 'Proveedor', 'Color', 'Material', 'Curva', 'Pares por caja', 'Cajas', 'Precio']
 
 export interface Lectura {
   productos: DatosProducto[]
@@ -127,6 +128,7 @@ export function productosDeMatriz(matriz: unknown[][]): Lectura | { error: strin
       descripcion: dato('descripcion'),
       marca: dato('marca'),
       proveedor: dato('proveedor'),
+      detalle: dato('detalle'),
       color: dato('color'),
       material: dato('material'),
       curva: dato('curva'),
@@ -174,18 +176,46 @@ export function resumenImportacion(productos: DatosProducto[], existentes: Produ
   return { nuevos: productos.length - actualizar, actualizar }
 }
 
+/** Una curva cuyo stock cambiaría al importar y que tiene cajas apartadas en pedidos. */
+export interface ConflictoStock {
+  clave: string
+  nombre: string
+  enApp: number
+  enExcel: number
+  enPedidos: number
+}
+
+/** `enPedidos`: cajas que los pedidos tienen descontadas, por id de producto. */
+export function conflictosDeStock(importados: DatosProducto[], existentes: Producto[], enPedidos: Map<string, number>): ConflictoStock[] {
+  const actuales = new Map(existentes.map((p) => [claveProducto(p), p]))
+  return importados.flatMap((p) => {
+    const clave = claveProducto(p)
+    const actual = actuales.get(clave)
+    const pedidas = actual && enPedidos.get(actual.id)
+    if (!actual || !pedidas || p.cajas === null || actual.cajas === null || p.cajas === actual.cajas) return []
+    const nombre = [p.codigo, p.color, p.material, p.curva && `Curva ${p.curva}`].filter(Boolean).join(' · ')
+    return [{ clave, nombre, enApp: actual.cajas, enExcel: p.cajas, enPedidos: pedidas }]
+  })
+}
+
+/** La importación con las cajas de la app en las curvas indicadas. */
+export function conservarStock(importados: DatosProducto[], conflictos: ConflictoStock[]): DatosProducto[] {
+  const enApp = new Map(conflictos.map((c) => [c.clave, c.enApp]))
+  return importados.map((p) => ({ ...p, cajas: enApp.get(claveProducto(p)) ?? p.cajas }))
+}
+
 export async function descargarPlantilla(): Promise<void> {
   const { default: ExcelJS } = await import('exceljs')
   const libro = new ExcelJS.Workbook()
   const hoja = libro.addWorksheet('Productos')
   const talles = ['34', '35', '36', '37', '38', '39', '40']
-  const anchos = [14, 34, 16, 18, 12, 12, 10, 15, 8, 12]
+  const anchos = [14, 34, 44, 16, 18, 12, 12, 10, 15, 8, 12]
   hoja.columns = [...ENCABEZADOS, ...talles].map((header, i) => ({ header, width: anchos[i] ?? 6 }))
   // Texto, para que Excel no convierta un codigo o un talle doble (33/34) en fecha o numero.
   hoja.getColumn(1).numFmt = '@'
   hoja.getRow(1).numFmt = '@'
   const datos = (color: string, curva: string, paresCaja: number | null, cajas: number | null) => [
-    '7101.201', 'SANDALIA DAMA', 'EJEMPLO', 'PROVEEDOR', color, 'CUERO', curva, paresCaja, cajas, 95000,
+    '7101.201', 'SANDALIA DAMA', 'Capellada de cuero y suela de goma', 'EJEMPLO', 'PROVEEDOR', color, 'CUERO', curva, paresCaja, cajas, 95000,
   ]
   hoja.addRows([
     [...datos('NEGRO', 'A', 12, 5), 1, 2, 3, 3, 2, 1],

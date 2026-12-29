@@ -136,7 +136,8 @@ suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
   del mismo modelo/color/material se distinguen por `curva`. El stock se reserva
   al enviar (o al aprobar un borrador) y se libera al devolver, eliminar o editar
   (`items.reservadas`). El Excel: una fila por curva y los talles como columnas
-  después de "Precio" (números = cerrada, "x" = libre); reimportar reemplaza el stock.
+  después de "Precio" (números = cerrada, "x" = libre); reimportar reemplaza el stock (si hay cajas
+  en pedidos y el número cambia, avisa y deja conservar el de la app).
 - **Un producto en pantalla (marca, código, color y material) = varias filas** (una por curva, `012_guardar_curvas.sql`):
   `agruparModelos()` las junta y `FormProducto` las guarda con `guardar_curvas()`
   (todo o nada). El precio es el mismo para todas las curvas (lo aplican la
@@ -144,6 +145,9 @@ suman en Reportes. Origen: el prototipo `E:\claude\lc-pedidos`.
 - `productos.proveedor` (`015_proveedor.sql`) va por producto, porque una marca
   puede venir de dos proveedores. No identifica al producto y todavía no se usa en
   el catálogo (las tarjetas de selección siguen siendo por marca).
+- `productos.detalle` (`016_detalle.sql`): descripción larga, se ve al abrir la
+  tarjeta del catálogo (`DetalleTarjeta`, que no muestra el proveedor). En el Excel
+  es la columna "Detalle".
 - El número de nota es correlativo (`contador_notas`, sin grants); borrar deja hueco.
 - Fotos de producto: bucket **público** `catalogo` (muchas fotos juntas), una por
   marca+código+color+material (`013_fotos_por_material.sql`); un material sin foto

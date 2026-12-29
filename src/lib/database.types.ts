@@ -179,6 +179,8 @@ export interface DatosProducto {
   marca: string
   /** '' si no se cargó. Una marca puede venir de varios. */
   proveedor: string
+  /** Descripción larga ('' si no tiene). */
+  detalle: string
   color: string
   material: string
   talles: string[]

@@ -2,7 +2,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Field, Input, Select } from '@/components/ui/field'
+import { Field, Input, Select, Textarea } from '@/components/ui/field'
 import { Modal } from '@/components/ui/modal'
 import { claveModelo, fotoDe } from '@/lib/catalogo'
 import { copiarImagen, guardarCurvas, guardarImagen, type FilaCurva } from '@/lib/catalogoDatos'
@@ -72,6 +72,7 @@ export default function FormProducto({
     codigo: base?.codigo ?? '',
     marca: base?.marca ?? '',
     proveedor: base?.proveedor ?? '',
+    detalle: base?.detalle ?? '',
     descripcion: base?.descripcion ?? '',
     color: base?.color ?? '',
     material: base?.material ?? '',
@@ -140,6 +141,7 @@ export default function FormProducto({
       descripcion: f.descripcion.trim(),
       marca: f.marca.trim(),
       proveedor: f.proveedor.trim(),
+      detalle: f.detalle.trim(),
       color: f.color.trim(),
       material: f.material.trim(),
       curva: c.nombre.trim(),
@@ -202,6 +204,10 @@ export default function FormProducto({
         <Field label="Material"><Input {...campo('material')} /></Field>
         <Field label="Precio por par (Gs.)" hint={varias ? 'El mismo para todas las curvas.' : undefined}>
           <Input inputMode="numeric" {...campo('precio')} />
+        </Field>
+
+        <Field label="Detalle" className="sm:col-span-2 lg:col-span-4" hint="Descripción larga: se ve al abrir el producto en el catálogo.">
+          <Textarea aria-label="Detalle" rows={3} maxLength={1000} {...campo('detalle')} />
         </Field>
 
         <div className="space-y-3 sm:col-span-2 lg:col-span-4">

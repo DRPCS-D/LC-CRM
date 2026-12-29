@@ -51,6 +51,22 @@ export async function importarProductos(lista: DatosProducto[]): Promise<void> {
   await productos.refetch()
 }
 
+/** Cajas que los pedidos tienen descontadas del stock, por id de producto. */
+export async function cajasEnPedidos(): Promise<Map<string, number>> {
+  const total = new Map<string, number>()
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await supabase
+      .from('notas_pedido_items')
+      .select('producto_id, reservadas')
+      .gt('reservadas', 0)
+      .order('id')
+      .range(desde, desde + 999)
+    if (error) throw fallo(error, 'No se pudieron revisar los pedidos.')
+    for (const i of data) if (i.producto_id) total.set(i.producto_id, (total.get(i.producto_id) ?? 0) + (i.reservadas ?? 0))
+    if (data.length < 1000) return total
+  }
+}
+
 /** Borra un producto con todas sus curvas. */
 export async function eliminarProducto(ids: string[]): Promise<void> {
   const { error } = await supabase.from('productos').delete().in('id', ids)

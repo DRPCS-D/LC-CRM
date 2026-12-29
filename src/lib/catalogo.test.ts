@@ -5,7 +5,7 @@ import { fotoDe } from './catalogo'
 import { carritoDeNota, carritoVacio, conTarjeta, itemsDe, lineaDeProducto, lineasDeTarjeta, paresDe, problemaDeLinea, totales } from './carrito'
 import type { ItemNota, Nota } from './database.types'
 import { filasDePedido, generarNotaPdf, paginar } from './notaPdf'
-import { productosDeMatriz } from './productosExcel'
+import { conflictosDeStock, conservarStock, productosDeMatriz } from './productosExcel'
 import { escribirCurva, escribirTalles, leerCurva, leerTalles } from './talles'
 
 const item = (codigo: string, talles: number, precio = 1000): ItemNota => ({
@@ -41,7 +41,7 @@ describe('curvas', () => {
     expect(escribirCurva(leerCurva('34/1 35/2')!)).toBe('34/1 35/2')
   })
 
-  const producto = { id: 'p', codigo: 'A', descripcion: 'B', marca: 'X', proveedor: '', color: '', material: '', curva: '', precio: 1000, talles: ['34', '35'] }
+  const producto = { id: 'p', codigo: 'A', descripcion: 'B', marca: 'X', proveedor: '', detalle: '', color: '', material: '', curva: '', precio: 1000, talles: ['34', '35'] }
 
   it('cerrada: se eligen cajas y se guardan los pares multiplicados', () => {
     const l = lineaDeProducto({ ...producto, composicion: leerCurva('34/1 35/2'), pares_caja: 3, cajas: 2 })
@@ -99,6 +99,23 @@ describe('importacion de productos', () => {
   })
 })
 
+describe('stock al reimportar', () => {
+  const base = {
+    codigo: 'A1', descripcion: 'x', marca: 'M', proveedor: '', detalle: '', color: 'Negro', material: '', curva: 'A', talles: ['34'], precio: 1,
+    composicion: [{ talle: '34', cantidad: 2 }], pares_caja: 2,
+  }
+  const app = [{ ...base, id: 'p1', cajas: 18 }]
+
+  it('avisa solo si hay cajas en pedidos y el número cambia', () => {
+    const excel = [{ ...base, cajas: 20 }]
+    expect(conflictosDeStock(excel, app, new Map())).toEqual([])
+    expect(conflictosDeStock([{ ...base, cajas: 18 }], app, new Map([['p1', 2]]))).toEqual([])
+    const c = conflictosDeStock(excel, app, new Map([['p1', 2]]))
+    expect(c).toMatchObject([{ enApp: 18, enExcel: 20, enPedidos: 2 }])
+    expect(conservarStock(excel, c)[0].cajas).toBe(18)
+  })
+})
+
 describe('foto de cada material', () => {
   const p = { marca: 'X', codigo: 'A1', color: 'Negro', material: 'Cuero' }
   it('usa la propia y, si no hay, la de otro material del mismo color', () => {
@@ -111,7 +128,7 @@ describe('foto de cada material', () => {
 
 describe('carrito por tarjeta', () => {
   const producto = (material: string, precio: number) => ({
-    id: material, codigo: 'SD-1', descripcion: 'SANDALIA', marca: 'X', proveedor: '', color: 'NEGRO', material, talles: ['35', '36'], precio,
+    id: material, codigo: 'SD-1', descripcion: 'SANDALIA', marca: 'X', proveedor: '', detalle: '', color: 'NEGRO', material, talles: ['35', '36'], precio,
     curva: '', composicion: null, pares_caja: null, cajas: null,
   })
 

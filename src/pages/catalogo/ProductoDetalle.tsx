@@ -110,6 +110,12 @@ export default function ProductoDetalle({
               <Dato label="Material">{p.material}</Dato>
               <Dato label="Precio por par"><span className="tabular">{formatGs(p.precio)}</span></Dato>
             </div>
+            {p.detalle && (
+              <div>
+                <p className="text-xs text-muted-foreground">Detalle</p>
+                <p className="whitespace-pre-wrap break-words text-sm text-foreground">{p.detalle}</p>
+              </div>
+            )}
             <ul className="divide-y divide-border rounded-md border border-border text-sm">
               {grupo.map((c) => (
                 <li key={c.id} className="space-y-1 px-3 py-2">

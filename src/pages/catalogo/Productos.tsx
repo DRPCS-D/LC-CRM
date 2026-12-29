@@ -8,13 +8,14 @@ import { ConfirmModal, Modal } from '@/components/ui/modal'
 import { MultiSelect } from '@/components/ui/multiselect'
 import { AccionBuscador, Buscador, Th } from '@/components/ui/tabla'
 import { useCatalogo } from '@/hooks/useCatalogo'
+import { productos as recursoProductos } from '@/hooks/useDatos'
 import { useEstadoSesion } from '@/hooks/useEstadoSesion'
 import { agruparModelos, fotoDe } from '@/lib/catalogo'
-import { eliminarProducto, importarProductos } from '@/lib/catalogoDatos'
+import { cajasEnPedidos, eliminarProducto, importarProductos } from '@/lib/catalogoDatos'
 import type { Producto } from '@/lib/database.types'
 import { formatMiles, normalizar } from '@/lib/format'
 import { opcionesDe, ordenar, type Orden } from '@/lib/orden'
-import { descargarPlantilla, leerExcel, resumenImportacion, type Lectura } from '@/lib/productosExcel'
+import { conflictosDeStock, conservarStock, descargarPlantilla, leerExcel, resumenImportacion, type Lectura } from '@/lib/productosExcel'
 import FormProducto from './FormProducto'
 import ProductoDetalle from './ProductoDetalle'
 
@@ -53,6 +54,8 @@ export default function Productos() {
   const [abierto, setAbierto] = useState<string[]>([])
   const [lectura, setLectura] = useState<Lectura | null>(null)
   const [importando, setImportando] = useState(false)
+  const [enPedidos, setEnPedidos] = useState<Map<string, number>>(new Map())
+  const [mantener, setMantener] = useState(true)
   const archivo = useRef<HTMLInputElement>(null)
 
   if (loading && productos.length === 0) return <Cargando />
@@ -64,7 +67,7 @@ export default function Productos() {
     ([p, ...resto]) =>
       (!f.marcas.length || f.marcas.includes(p.marca)) &&
       (!f.proveedores.length || f.proveedores.includes(p.proveedor)) &&
-      (!q || [p, ...resto].some((c) => normalizar(`${c.codigo} ${c.descripcion} ${c.proveedor} ${c.color} ${c.material} ${c.curva}`).includes(q))),
+      (!q || [p, ...resto].some((c) => normalizar(`${c.codigo} ${c.descripcion} ${c.detalle} ${c.proveedor} ${c.color} ${c.material} ${c.curva}`).includes(q))),
   )
   const filtrados = ordenar(coinciden, f.orden, (g, campo) => g[0][campo])
   const nFiltros = f.marcas.length + f.proveedores.length
@@ -72,20 +75,29 @@ export default function Productos() {
   const detalle = agruparModelos(productos).find((g) => g.some((p) => abierto.includes(p.id)))
   const abrir = (g: Producto[]) => setAbierto(g.map((p) => p.id))
   const resumen = lectura && resumenImportacion(lectura.productos, productos)
+  const conflictos = lectura ? conflictosDeStock(lectura.productos, productos, enPedidos) : []
 
   async function elegirArchivo(f: File | undefined) {
     if (!f) return
     const r = await leerExcel(f)
     if (archivo.current) archivo.current.value = ''
-    if ('error' in r) toast.error(r.error)
-    else setLectura(r)
+    if ('error' in r) return void toast.error(r.error)
+    try {
+      // Con el stock y los pedidos de ahora, para avisar sobre datos al día.
+      const [pedidas] = await Promise.all([cajasEnPedidos(), recursoProductos.refetch()])
+      setEnPedidos(pedidas)
+      setMantener(true)
+      setLectura(r)
+    } catch (e) {
+      toast.error(mensaje(e))
+    }
   }
 
   async function importar() {
     if (!lectura) return
     setImportando(true)
     try {
-      await importarProductos(lectura.productos)
+      await importarProductos(mantener ? conservarStock(lectura.productos, conflictos) : lectura.productos)
       toast.success(`${lectura.productos.length} productos importados.`)
       setLectura(null)
     } catch (e) {
@@ -233,6 +245,31 @@ export default function Productos() {
               <strong>{resumen.nuevos}</strong> nuevos · <strong>{resumen.actualizar}</strong> a actualizar ·{' '}
               <strong>{lectura.errores.length}</strong> filas con errores (no se importan)
             </p>
+            {conflictos.length > 0 && (
+              <div className="space-y-2 rounded-md border border-warning/50 bg-warning/8 p-3">
+                <p className="font-medium">
+                  {conflictos.length === 1 ? 'Una curva tiene pedidos' : `${conflictos.length} curvas tienen pedidos`} y el Excel trae otro stock.
+                </p>
+                <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">
+                  {conflictos.map((c) => (
+                    <li key={c.clave}>
+                      <span className="font-medium">{c.nombre}</span>: en la app {c.enApp}, en el Excel {c.enExcel} · {c.enPedidos} en pedidos
+                    </li>
+                  ))}
+                </ul>
+                <fieldset className="space-y-1">
+                  <legend className="sr-only">Qué stock queda</legend>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" name="stock" className="mt-1" checked={mantener} onChange={() => setMantener(true)} />
+                    Mantener las cajas de la app (el resto se actualiza)
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input type="radio" name="stock" className="mt-1" checked={!mantener} onChange={() => setMantener(false)} />
+                    Usar las cajas del Excel
+                  </label>
+                </fieldset>
+              </div>
+            )}
             {lectura.errores.length > 0 && (
               <ul className="max-h-52 overflow-y-auto text-xs text-destructive">
                 {lectura.errores.map((e) => <li key={e.fila}>Fila {e.fila}: {e.motivo}</li>)}
