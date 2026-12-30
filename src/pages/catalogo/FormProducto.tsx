@@ -1,9 +1,10 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { ImageOff, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/field'
 import { Modal } from '@/components/ui/modal'
+import { VisorImagen } from '@/components/VisorImagen'
 import { claveModelo, fotoDe } from '@/lib/catalogo'
 import { copiarImagen, guardarCurvas, guardarImagen, type FilaCurva } from '@/lib/catalogoDatos'
 import type { Producto } from '@/lib/database.types'
@@ -85,6 +86,7 @@ export default function FormProducto({
   // undefined: no se toco la foto · null: se quito · Blob: foto nueva
   const [fotoNueva, setFotoNueva] = useState<Blob | null | undefined>(undefined)
   const [previa, setPrevia] = useState<string | null>(null)
+  const [visor, setVisor] = useState(false)
   const fotoActual = fotos.get(claveModelo(f))
   const fotoAnterior = base ? fotos.get(claveModelo(base)) : undefined
   // Si al editar se cambia codigo, color, material o marca, la foto acompaña al producto.
@@ -188,98 +190,124 @@ export default function FormProducto({
   }
 
   return (
-    <Modal abierto titulo={base ? 'Editar producto' : 'Nuevo producto'} onCerrar={onCerrar} ancho="max-w-4xl">
-      <form onSubmit={guardar} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Código"><Input autoFocus {...campo('codigo')} /></Field>
-        <Field label="Marca">
-          <Input list="marcas" {...campo('marca')} />
-          <datalist id="marcas">{marcas.map((m) => <option key={m} value={m} />)}</datalist>
-        </Field>
-        <Field label="Proveedor">
-          <Input list="proveedores" {...campo('proveedor')} />
-          <datalist id="proveedores">{proveedores.map((p) => <option key={p} value={p} />)}</datalist>
-        </Field>
-        <Field label="Color"><Input {...campo('color')} /></Field>
-        <Field label="Descripción" className="sm:col-span-2"><Input {...campo('descripcion')} /></Field>
-        <Field label="Material"><Input {...campo('material')} /></Field>
-        <Field label="Precio por par (Gs.)" hint={varias ? 'El mismo para todas las curvas.' : undefined}>
-          <Input inputMode="numeric" {...campo('precio')} />
-        </Field>
-
-        <Field label="Detalle" className="sm:col-span-2 lg:col-span-4" hint="Descripción larga: se ve al abrir el producto en el catálogo.">
-          <Textarea aria-label="Detalle" rows={3} maxLength={1000} {...campo('detalle')} />
-        </Field>
-
-        <div className="space-y-3 sm:col-span-2 lg:col-span-4">
-          {curvas.map((c) => {
-            const talles = leerTalles(c.talles)
-            const titulo = varias ? `Curva ${c.nombre || 'sin nombre'}` : 'Curva'
-            return (
-              <fieldset key={c.clave} aria-label={titulo} className="grid min-w-0 grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="flex items-center justify-between gap-2 sm:col-span-2 lg:col-span-4">
-                  <p className="text-sm font-semibold">{titulo}</p>
-                  {varias && (
-                    <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${titulo}`} onClick={() => setCurvas((x) => x.filter((y) => y.clave !== c.clave))}>
-                      <Trash2 /> Quitar
-                    </Button>
-                  )}
-                </div>
-                <Field label="Nombre" hint={varias ? undefined : 'Solo si hay más de una.'}>
-                  <Input aria-label="Nombre de la curva" value={c.nombre} onChange={(e) => cambiar(c.clave, { nombre: e.target.value })} />
-                </Field>
-                <Field label="Tipo" className="sm:col-span-2 lg:col-span-2">
-                  <Select aria-label="Tipo de curva" value={c.tipo} onChange={(e) => cambiar(c.clave, { tipo: e.target.value as Curva['tipo'] })}>
-                    <option value="libre">Libre: la arma el cliente</option>
-                    <option value="cerrada">Cerrada: caja armada, con stock</option>
-                  </Select>
-                </Field>
-                {c.tipo === 'cerrada' ? (
-                  <>
-                    <Field label="Cajas disponibles">
-                      <Input inputMode="numeric" aria-label="Cajas disponibles" value={c.cajas} onChange={(e) => cambiar(c.clave, { cajas: e.target.value })} />
-                    </Field>
-                    <Field label="Composición de la caja" className="min-w-0 sm:col-span-2 lg:col-span-4">
-                      <EditorCaja valor={c.composicion} onCambiar={(composicion) => cambiar(c.clave, { composicion })} />
-                    </Field>
-                  </>
-                ) : (
-                  <>
-                    <Field label="Talles" className="lg:col-span-3" hint={talles.length ? talles.join(' · ') : 'Ej.: 34-40 o P, M, G, GG'}>
-                      <Input aria-label="Talles" value={c.talles} onChange={(e) => cambiar(c.clave, { talles: e.target.value })} />
-                    </Field>
-                    <Field label="Pares por caja" hint="Vacío: pares sueltos.">
-                      <Input inputMode="numeric" aria-label="Pares por caja" value={c.paresCaja} onChange={(e) => cambiar(c.clave, { paresCaja: e.target.value })} />
-                    </Field>
-                  </>
-                )}
-              </fieldset>
-            )
-          })}
-          <Button type="button" variant="outline" onClick={agregarCurva}>
-            <Plus /> Agregar curva
-          </Button>
-        </div>
-
-        <Field label="Foto" className="sm:col-span-2 lg:col-span-4" hint={prestada ? 'Es la foto de otro material: se muestra hasta que subas la de este.' : 'Cada material puede tener la suya.'}>
-          <div className="flex flex-wrap items-center gap-3">
-            {foto && <img src={foto} alt="Foto del producto" className="size-20 rounded-md border border-border bg-white object-contain" />}
-            <input
-              type="file"
-              accept="image/*"
-              aria-label="Foto"
-              className="max-w-full text-xs"
-              onChange={(e) => elegirFoto(e.target.files?.[0])}
-            />
-            {propia && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setFotoNueva(null)}>Quitar foto</Button>
-            )}
+    <>
+      <Modal
+        abierto
+        titulo={base ? 'Editar producto' : 'Nuevo producto'}
+        onCerrar={onCerrar}
+        ancho="max-w-5xl"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={onCerrar}>Cancelar</Button>
+            <Button type="submit" form="form-producto" disabled={guardando}>Guardar</Button>
+          </>
+        }
+      >
+        <form id="form-producto" onSubmit={guardar} className="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+          <div className="grid min-w-0 grid-cols-1 content-start gap-3 self-start sm:grid-cols-2">
+              <Field label="Código"><Input autoFocus {...campo('codigo')} /></Field>
+              <Field label="Descripción"><Input {...campo('descripcion')} /></Field>
+              <Field label="Marca">
+                <Input list="marcas" {...campo('marca')} />
+                <datalist id="marcas">{marcas.map((m) => <option key={m} value={m} />)}</datalist>
+              </Field>
+              <Field label="Proveedor">
+                <Input list="proveedores" {...campo('proveedor')} />
+                <datalist id="proveedores">{proveedores.map((p) => <option key={p} value={p} />)}</datalist>
+              </Field>
+              <Field label="Color"><Input {...campo('color')} /></Field>
+              <Field label="Material"><Input {...campo('material')} /></Field>
+              <Field label="Precio por par (Gs.)" hint={varias ? 'El mismo para todas las curvas.' : undefined}>
+                <Input inputMode="numeric" {...campo('precio')} />
+              </Field>
+              <Field label="Detalle" className="sm:col-span-2" hint="Descripción larga: se ve al abrir el producto en el catálogo.">
+                <Textarea aria-label="Detalle" rows={3} maxLength={1000} {...campo('detalle')} />
+              </Field>
           </div>
-        </Field>
-        <div className="flex justify-end gap-2 sm:col-span-2 lg:col-span-4">
-          <Button type="button" variant="outline" onClick={onCerrar}>Cancelar</Button>
-          <Button type="submit" disabled={guardando}>Guardar</Button>
-        </div>
-      </form>
-    </Modal>
+
+          <div className="min-w-0 space-y-4">
+            <div className="space-y-3">
+              {curvas.map((c) => {
+                const talles = leerTalles(c.talles)
+                const titulo = varias ? `Curva ${c.nombre || 'sin nombre'}` : 'Curva'
+                return (
+                  <fieldset key={c.clave} aria-label={titulo} className="grid min-w-0 grid-cols-1 gap-3 rounded-md border border-border p-3 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,2.6fr)_minmax(0,1fr)]">
+                    <div className="flex items-center justify-between gap-2 sm:col-span-3">
+                      <p className="text-sm font-semibold">{titulo}</p>
+                      {varias && (
+                        <Button type="button" variant="ghost" size="sm" aria-label={`Quitar ${titulo}`} onClick={() => setCurvas((x) => x.filter((y) => y.clave !== c.clave))}>
+                          <Trash2 /> Quitar
+                        </Button>
+                      )}
+                    </div>
+                    <Field label="Nombre" hint={varias ? undefined : 'Solo si hay más de una.'}>
+                      <Input aria-label="Nombre de la curva" value={c.nombre} onChange={(e) => cambiar(c.clave, { nombre: e.target.value })} />
+                    </Field>
+                    <Field label="Tipo">
+                      <Select aria-label="Tipo de curva" value={c.tipo} onChange={(e) => cambiar(c.clave, { tipo: e.target.value as Curva['tipo'] })}>
+                        <option value="libre">Libre: la arma el cliente</option>
+                        <option value="cerrada">Cerrada: caja armada, con stock</option>
+                      </Select>
+                    </Field>
+                    {c.tipo === 'cerrada' ? (
+                      <>
+                        <Field label="Cajas disponibles">
+                          <Input inputMode="numeric" aria-label="Cajas disponibles" value={c.cajas} onChange={(e) => cambiar(c.clave, { cajas: e.target.value })} />
+                        </Field>
+                        <Field label="Composición de la caja" className="min-w-0 sm:col-span-3">
+                          <EditorCaja valor={c.composicion} onCambiar={(composicion) => cambiar(c.clave, { composicion })} />
+                        </Field>
+                      </>
+                    ) : (
+                      <>
+                        <Field label="Talles" className="sm:col-span-2" hint={talles.length ? talles.join(' · ') : 'Ej.: 34-40 o P, M, G, GG'}>
+                          <Input aria-label="Talles" value={c.talles} onChange={(e) => cambiar(c.clave, { talles: e.target.value })} />
+                        </Field>
+                        <Field label="Pares por caja" hint="Vacío: pares sueltos.">
+                          <Input inputMode="numeric" aria-label="Pares por caja" value={c.paresCaja} onChange={(e) => cambiar(c.clave, { paresCaja: e.target.value })} />
+                        </Field>
+                      </>
+                    )}
+                  </fieldset>
+                )
+              })}
+              <Button type="button" variant="outline" onClick={agregarCurva}>
+                <Plus /> Agregar curva
+              </Button>
+            </div>
+
+            <div role="group" aria-label="Foto del producto" className="flex items-center gap-3 rounded-md border border-border p-3">
+              {foto ? (
+                <button type="button" onClick={() => setVisor(true)} className="size-24 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border bg-white" aria-label="Ampliar foto">
+                  <img src={foto} alt="Foto del producto" className="size-full object-contain" />
+                </button>
+              ) : (
+                <div className="flex size-24 shrink-0 items-center justify-center rounded-md border border-border bg-white">
+                  <ImageOff className="size-6 text-neutral-300" aria-label="Sin foto" />
+                </div>
+              )}
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-semibold">Foto</p>
+                <input
+                  type="file"
+                  accept="image/*"
+                  aria-label="Foto"
+                  className="max-w-full text-xs"
+                  onChange={(e) => elegirFoto(e.target.files?.[0])}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {prestada ? 'Es la foto de otro material: se muestra hasta que subas la de este.' : 'Cada material puede tener la suya.'}
+                </p>
+                {propia && (
+                  <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setFotoNueva(null)}>Quitar foto</Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </form>
+      </Modal>
+
+      <VisorImagen src={visor ? (foto ?? null) : null} alt={`${f.codigo} ${f.descripcion}`} onCerrar={() => setVisor(false)} />
+    </>
   )
 }

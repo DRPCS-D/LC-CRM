@@ -6,7 +6,7 @@ import { VisorImagen } from '@/components/VisorImagen'
 import { fotoDe } from '@/lib/catalogo'
 import type { Producto } from '@/lib/database.types'
 import { formatGs } from '@/lib/format'
-import { escribirCurva, escribirTalles } from '@/lib/talles'
+import CurvasFicha from './CurvasFicha'
 
 export function Dato({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -64,7 +64,7 @@ export default function ProductoDetalle({
         abierto
         titulo="Producto"
         onCerrar={onCerrar}
-        ancho="max-w-3xl"
+        ancho="max-w-5xl"
         footer={
           <>
             <div className="mr-auto flex items-center gap-1">
@@ -88,7 +88,7 @@ export default function ProductoDetalle({
           <button
             type="button"
             onClick={() => foto && setVisor(true)}
-            className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-md border border-border bg-white"
+            className="flex aspect-[4/3] self-start items-center justify-center overflow-hidden rounded-md border border-border bg-white"
             aria-label="Ampliar foto"
           >
             {foto ? (
@@ -99,6 +99,7 @@ export default function ProductoDetalle({
           </button>
 
           <div className="space-y-4">
+            <CurvasFicha curvas={grupo} />
             <div>
               <h2 className="text-base font-semibold text-foreground">{p.descripcion}</h2>
               <p className="tabular text-xs text-muted-foreground">{p.codigo}</p>
@@ -116,19 +117,6 @@ export default function ProductoDetalle({
                 <p className="whitespace-pre-wrap break-words text-sm text-foreground">{p.detalle}</p>
               </div>
             )}
-            <ul className="divide-y divide-border rounded-md border border-border text-sm">
-              {grupo.map((c) => (
-                <li key={c.id} className="space-y-1 px-3 py-2">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-medium">{c.curva ? `Curva ${c.curva}` : 'Curva'}</span>
-                    <span className="tabular text-xs text-muted-foreground">
-                      {c.composicion ? `${c.cajas ?? 0} ${c.cajas === 1 ? 'caja' : 'cajas'} · ${c.pares_caja} pares por caja` : c.pares_caja ? `Libre · caja de ${c.pares_caja}` : 'Libre · pares sueltos'}
-                    </span>
-                  </div>
-                  <p className="tabular text-muted-foreground">{c.composicion ? escribirCurva(c.composicion) : escribirTalles(c.talles)}</p>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       </Modal>

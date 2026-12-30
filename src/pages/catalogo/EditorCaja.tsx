@@ -73,10 +73,10 @@ export default function EditorCaja({ valor, onCambiar }: { valor: string; onCamb
       {caja.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="Talles de la caja">
           {caja.map((c) => (
-            <li key={c.talle} className="tabular flex items-center overflow-hidden rounded-md border border-border text-sm">
+            <li key={c.talle} className="tabular relative overflow-hidden rounded border border-border text-center">
               <button
                 type="button"
-                className="py-1 pl-2.5 pr-1.5 hover:bg-muted"
+                className="flex min-w-14 flex-col hover:bg-muted"
                 aria-label={`Editar talle ${c.talle}`}
                 onClick={() => {
                   setTalle(c.talle)
@@ -84,15 +84,16 @@ export default function EditorCaja({ valor, onCambiar }: { valor: string; onCamb
                   campoCantidad.current?.focus()
                 }}
               >
-                Talle <strong>{c.talle}</strong> × <strong>{c.cantidad}</strong>
+                <span className="w-full border-b border-border bg-muted py-0.5 pl-2 pr-5 text-xs font-medium" title="Talle">{c.talle}</span>
+                <span className="w-full px-2 py-0.5 text-sm" title="Cantidad de pares">{c.cantidad}</span>
               </button>
               <button
                 type="button"
-                className="self-stretch px-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"
+                className="absolute right-0 top-0 p-1 text-muted-foreground hover:text-destructive"
                 aria-label={`Quitar talle ${c.talle}`}
                 onClick={() => onCambiar(escribirCurva(caja.filter((x) => x.talle !== c.talle)))}
               >
-                <X className="size-3.5" />
+                <X className="size-3" />
               </button>
             </li>
           ))}
